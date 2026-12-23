@@ -1,0 +1,290 @@
+=======================================
+DART WORKSPACE
+https://dart.dev/tools/pub/workspaces
+=======================================
+
+Dart Workspace adalah fitur dari Dart yang memungkinkan kita mengelola beberapa package Dart atau Flutter dalam satu repository (monorepo).
+
+Dengan Dart Workspace, beberapa project atau package dapat dikelola sebagai satu kesatuan, terutama dalam hal dependency management, resolusi package, dan pengembangan bersama.
+
+Fitur ini sangat berguna ketika kamu membangun aplikasi Flutter dengan arsitektur yang terdiri dari beberapa package reusable.
+
+Contohnya, kamu memiliki satu aplikasi utama dan satu package khusus untuk komponen UI yang dapat digunakan kembali.
+
+project/
+├── pubspec.yaml
+│
+├── apps/
+│   ├── parent_app/
+│   │   └── pubspec.yaml
+│   │
+│   └── teacher_app/
+│       └── pubspec.yaml
+│
+└── packages/
+    ├── core/
+    │   └── pubspec.yaml
+    │
+    ├── shared_ui/
+    │   └── pubspec.yaml
+    │
+    └── api_client/
+        └── pubspec.yaml
+
+Kamu bisa memiliki beberapa aplikasi dan package dalam satu repository.
+Misalnya parent_app membutuhkan shared_ui.
+Kamu cukup mendeklarasikan:
+
+dependencies:
+  shared_ui: ^1.0.0
+
+Cara kerja Dart Workspace
+==========================
+Ada tiga mekanisme penting yang perlu dipahami.
+Komponen	                Fungsi
+workspace	                Mendaftarkan package yang menjadi anggota workspace.
+resolution: workspace	    Menandakan package menggunakan dependency resolution bersama.
+pubspec.lock	            Menyimpan hasil resolusi versi dependency seluruh workspace.
+
+Dart Workspace diperkenalkan pada Dart 3.6.0,
+sehingga semua package anggota workspace harus menggunakan SDK constraint minimal ^3.6.0.
+
+
+Contoh implementasi pada project Flutter
+==========================================
+Kita gunakan contoh aplikasi dengan satu project utama dan satu package reusable widget.
+
+Struktur folder:
+my_workspace/
+│
+├── pubspec.yaml
+│
+├── apps/
+│   └── my_app/
+│       ├── lib/
+│       └── pubspec.yaml
+│
+└── packages/
+    └── reusable_widgets/
+        ├── lib/
+        │   └── reusable_widgets.dart
+        └── pubspec.yaml
+
+
+Langkah 1. Buat konfigurasi workspace
+
+Pada my_workspace/pubspec.yaml:
+name: my_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+workspace:
+  - apps/my_app
+  - packages/reusable_widgets
+
+
+File ini bertugas mendaftarkan package-package yang menjadi anggota workspace.
+
+
+Langkah 2. Konfigurasi aplikasi utama
+
+Pada apps/my_app/pubspec.yaml:
+name: my_app
+description: Main Flutter application
+
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace  <= Tambahkan
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  reusable_widgets: ^1.0.0  <= Tambahkan
+
+
+Perhatikan bagian:
+resolution: workspace
+
+
+Bagian tersebut menandakan bahwa aplikasi menggunakan dependency resolution dari workspace.
+
+
+Langkah 3. Konfigurasi reusable package
+
+Pada packages/reusable_widgets/pubspec.yaml:
+name: reusable_widgets
+description: Reusable Flutter widgets
+
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace <= Tambahkan
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+
+Pastikan versi package reusable_widgets yang dideklarasikan di pubspec.yaml
+aplikasi sesuai dengan constraint dependency ^1.0.0.
+
+
+Langkah 4. Jalankan dependency resolution
+
+Jalankan dari root project: dart pub get
+
+Dart akan membuat:
+my_workspace/
+├── .dart_tool/
+│   └── package_config.json
+│
+├── pubspec.lock
+├── pubspec.yaml
+│
+├── apps/
+│   └── my_app/
+│       └── pubspec.yaml
+│
+└── packages/
+    └── reusable_widgets/
+        └── pubspec.yaml
+
+Ada dua hal penting:
+1. Hanya ada satu pubspec.lock untuk seluruh workspace.
+2. Semua package menggunakan satu .dart_tool/package_config.json.
+Jadi, kamu tidak perlu mengelola lockfile masing-masing package.
+dart.dev
+
+5. Bagaimana menggunakan package dalam aplikasi?
+Setelah workspace berhasil dikonfigurasi, kamu bisa menggunakan package seperti dependency Flutter biasa.
+
+Contoh file packages/reusable_widgets/lib/reusable_widgets.dart:
+import 'package:flutter/material.dart';
+
+class PrimaryButton extends StatelessWidget {
+  const PrimaryButton({
+    super.key,
+    required this.title,
+    required this.onPressed,
+  });
+
+  final String title;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton(
+      onPressed: onPressed,
+      child: Text(title),
+    );
+  }
+}
+
+Kemudian pada aplikasi utama:
+
+import 'package:flutter/material.dart';
+import 'package:reusable_widgets/reusable_widgets.dart';
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: PrimaryButton(
+          title: 'Simpan',
+          onPressed: () {},
+        ),
+      ),
+    );
+  }
+}
+
+Tidak perlu menggunakan path dependency karena Dart sudah mengenali package lokal melalui workspace.
+
+
+==============================
+DEPENDENCIES OVERRIDE
+==============================
+
+dependency_overrides adalah bagian khusus di dalam file pubspec.yaml pada Flutter/Dart yang digunakan untuk memaksa proyek memakai versi atau sumber package tertentu, mengabaikan aturan versi yang diminta oleh package lain.
+
+Fitur ini bertindak sebagai "jalan pintas" bagi pengembang untuk mengambil alih kendali penuh saat sistem manajemen package Dart (pub) mengalami jalan buntu.
+
+Kapan dependency_overrides Digunakan?
+
+• Mengatasi Konflik Versi (Version Solving Failed).
+  Terjadi saat dua package berbeda yang Anda gunakan sama-sama membutuhkan package ketiga (dependensi transitif),
+  tetapi meminta versi yang saling bertabrakan.
+• Pengembangan Lokal (Local Development).
+  Memungkinkan Anda mengarahkan dependensi ke folder lokal di komputer Anda sendiri untuk menguji perubahan kode pada suatu package sebelum dipublikasikan ke pub.dev.
+• Menggunakan Versi Git/Fork.
+  Berguna saat Anda perlu memakai versi package yang sudah diperbaiki (patched) di repositori GitHub tertentu karena pemilik asli package belum merilis pembaruannya ke publik.
+
+Cara Kerja dan Contoh Penggunaan
+
+Tambahkan blok dependency_overrides: sejajar dengan dependencies: di bagian bawah file pubspec.yaml Anda:
+
+dependencies:
+  flutter:
+    sdk: flutter
+  package_a: ^2.0.0 # Membutuhkan http ^0.13.0
+  package_b: ^1.5.0 # Membutuhkan http ^1.0.0
+
+# Memaksa seluruh proyek menggunakan http versi 1.1.0
+dependency_overrides:
+  http: ^1.1.0
+  # Atau arahkan ke folder lokal di komputer Anda:
+  # my_custom_package:
+  #   path: ../my_custom_package
+
+
+Hal yang Perlu Diperhatikan (Risiko)
+
+• Risiko Crash saat Runtime.
+  Karena Anda memaksa suatu package menggunakan versi dependensi yang tidak sesuai dengan standarnya,
+  aplikasi bisa mengalami error saat dijalankan jika terjadi perubahan kode yang tidak kompatibel (breaking changes).
+• Sifatnya Sementara.
+  Sebaiknya gunakan fitur ini hanya sebagai solusi sementara sampai pengembang package terkait merilis pembaruan resmi.
+• Tidak Berlaku untuk Package Publik.
+  Jika Anda membuat package untuk dipublikasikan ke pub.dev, bagian dependency_overrides di dalam package Anda akan diabaikan oleh proyek lain yang menggunakannya.
+
+
+
+Perbedaan Dart Workspace dengan Melos
+==========================================
+Ini bagian yang cukup penting, terutama jika kamu berencana menggunakan Melos.
+
+Dart Workspace dan Melos bukan dua teknologi yang harus dipilih salah satunya.
+
+Keduanya memiliki tanggung jawab berbeda.
+Fitur	                                      Dart Workspace	      Melos
+Mengelola banyak package	                  Ya	                  Ya
+Dependency resolution bersama	              Ya	                  Memanfaatkan Pub Workspace
+Satu pubspec.lock	                          Ya	                  Mendukung
+Menjalankan perintah pada banyak package	  Bukan fokus utamanya	Ya
+Script otomatisasi	                        Tidak	                Ya
+Version management	                        Tidak	                Ya
+Publishing package	                        Tidak	                Ya
+Filtering package	                          Terbatas	            Ya
+
+
+Saran saya: gunakan Dart Workspace sebagai fondasi monorepo, kemudian gunakan Melos untuk mengotomatisasi workflow pengembangan.
+
+Rekomendasi workflow
+Untuk pengembangan project dengan satu aplikasi dan satu package reusable widget, workflow yang saya sarankan:
+1. Jalankan aplikasi Flutter menggunakan flutter run.
+2. Buka folder packages/shared_ui.
+3. Ubah widget yang diperlukan.
+4. Simpan file.
+5. Flutter melakukan Hot Reload.
+Kesimpulan: Dart Workspace tidak menghalangi Hot Reload. Justru kamu bisa mengembangkan package reusable dan aplikasi utama secara bersamaan tanpa perlu publish package atau melakukan linking manual setiap kali ada perubahan.

@@ -1,0 +1,35 @@
+==========================================================
+RIVERPOD
+https://riverpod.dev/docs/introduction/getting_started
+==========================================================
+
+Buka lib/main.dart, ubah menjadi:
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'app/app.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  runApp(
+    const ProviderScope(
+      child: MyApp(),
+    ),
+  );
+}
+
+ProviderScope wajib menjadi root widget ketika menggunakan Riverpod.
+
+===============================================
+RIVERPOD GENERATOR
+https://pub.dev/packages/riverpod_generator
+===============================================
+
+Menjalankan Code Generation
+
+Karena kita menggunakan Riverpod Generator dan Freezed, kita perlu menjalankan Build Runner ketika membuat atau mengubah file yang menggunakan anotasi code generation.
+
+Jalankan dari apps/my_app: dart run build_runner build --delete-conflicting-outputs
+
+Untuk development, gunakan mode watch: dart run build_runner watch --delete-conflicting-outputs

@@ -1,0 +1,547 @@
+===================
+DOCKER COMPOSE
+===================
+
+Perintah Docker Compose
+# Menjalankan services
+docker-compose up
+docker-compose up -d  # detach mode
+docker-compose up --build  # rebuild images
+
+# Menghentikan services
+docker-compose down
+docker-compose down -v  # termasuk volumes
+
+# Melihat status services
+docker-compose ps
+
+# Melihat logs
+docker-compose logs
+docker-compose logs -f  # follow
+
+# Eksekusi perintah di service
+docker-compose exec SERVICE COMMAND
+
+# Scale services
+docker-compose scale SERVICE=NUM
+
+# Restart services
+docker-compose restart
+
+# Melihat images yang digunakan
+docker-compose images
+
+
+VERSION & STRUCTURE
+=================================================================
+Version
+
+version: '3.8'
+Versi format compose file yang umum digunakan:
+
+'2.x' - Legacy format
+
+'3.x' - Current recommended (3.8 yang terbaru)
+
+
+SERVICE DEFINITIONS
+=================================================================
+1. build
+
+services:
+  webapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_VERSION: 1.0
+      target: builder
+    # atau sederhana
+    build: ./dir
+
+
+2. image
+
+services:
+  web:
+    image: nginx:alpine
+    image: my-registry/app:${TAG:-latest}
+
+
+3. container_name
+
+services:
+  app:
+    container_name: my-app-container
+
+
+4. ports
+
+services:
+  web:
+    ports:
+      - "80:80"
+      - "443:443"
+      - "3000:3000"  # host:container
+      - "8080"        # expose random host port
+
+
+5. expose
+
+services:
+  web:
+    expose:
+      - "3000"
+
+
+6. environment
+
+services:
+  app:
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://user:pass@db:5432/app
+    # atau format object
+    environment:
+      NODE_ENV: production
+      DEBUG: "true"
+
+
+7. env_file
+
+services:
+  app:
+    env_file:
+      - .env
+      - .env.production
+
+
+8. volumes
+
+services:
+  app:
+    volumes:
+      # Named volume
+      - db_data:/var/lib/mysql
+
+      # Host path
+      - ./data:/app/data
+
+      # Anonymous volume
+      - /tmp
+
+      # Volume dengan options
+      - type: bind
+        source: ./logs
+        target: /app/logs
+
+
+9. networks
+
+services:
+  web:
+    networks:
+      - frontend
+      - backend
+
+
+10. depends_on
+
+services:
+  web:
+    depends_on:
+      - db
+      - redis
+  db:
+    image: postgres
+  redis:
+    image: redis
+
+
+11. restart
+
+services:
+  app:
+    restart: unless-stopped
+    # Options: no, always, on-failure, unless-stopped
+
+
+12. command
+
+services:
+  app:
+    command: ["python", "app.py"]
+    command: npm start
+    command: >
+      bash -c "
+        python manage.py migrate &&
+        python manage.py runserver 0.0.0.0:8000
+      "
+
+
+13. entrypoint
+
+services:
+  app:
+    entrypoint: /docker-entrypoint.sh
+    entrypoint: ["/bin/bash", "-c", "echo hello"]
+
+
+RESOURCE MANAGEMENT
+=============================
+14. deploy (untuk swarm mode)
+
+services:
+  web:
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 2
+        delay: 10s
+
+
+15. resources
+
+services:
+  app:
+    # Legacy format (non-swarm)
+    mem_limit: 512m
+    mem_reservation: 256m
+    cpus: 0.5
+NETWORKING ADVANCED
+
+
+16. network_mode
+
+services:
+  app:
+    network_mode: "host"
+    network_mode: "bridge"
+    network_mode: "none"
+
+
+17. extra_hosts
+
+services:
+  web:
+    extra_hosts:
+      - "api.example.com:192.168.1.100"
+      - "localhost:127.0.0.1"
+
+
+18. dns
+
+services:
+  app:
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+
+STORAGE & VOLUMES
+=======================
+19. volumes_from
+
+services:
+  app:
+    volumes_from:
+      - data_container
+
+
+20. tmpfs
+
+services:
+  app:
+    tmpfs:
+      - /tmp
+      - /var/log:size=100m
+
+
+SECURITY & RUNTIME
+=======================
+21. security_opt
+
+services:
+  app:
+    security_opt:
+      - label=user:USER
+      - label=role:ROLE
+      - no-new-privileges:true
+
+
+22. cap_add / cap_drop
+
+services:
+  app:
+    cap_add:
+      - NET_ADMIN
+    cap_drop:
+      - ALL
+
+
+23. privileged
+
+services:
+  app:
+    privileged: true
+
+
+24. user
+
+services:
+  app:
+    user: "1000:1000"
+    user: "node"
+
+
+25. working_dir
+
+services:
+  app:
+    working_dir: /app
+
+
+HEALTHCHECK & MONITORING
+=============================
+26. healthcheck
+
+services:
+  web:
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+
+27. logging
+
+services:
+  app:
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+
+CONFIGURATION & SECRETS
+==============================
+28. configs
+
+services:
+  web:
+    configs:
+      - nginx_config
+configs:
+  nginx_config:
+    file: ./nginx.conf
+
+
+29. secrets
+
+services:
+  db:
+    secrets:
+      - db_password
+secrets:
+  db_password:
+    file: ./db_password.txt
+
+
+TOP-LEVEL SECTIONS
+============================
+30. volumes (top-level)
+
+volumes:
+  db_data:
+    driver: local
+  cache:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+
+
+31. networks (top-level)
+
+networks:
+  frontend:
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: 1450
+  backend:
+    external: true
+    name: my-existing-network
+
+
+32. configs (top-level)
+
+configs:
+  app_config:
+    file: ./config/app.conf
+  nginx_config:
+    external: true
+
+
+33. secrets (top-level)
+
+secrets:
+  api_key:
+    file: ./secrets/api_key.txt
+  ssl_cert:
+    external: true
+
+
+CONTOH DOCKER COMPOSE LENGKAP
+=============================================
+version: '3.8'
+
+services:
+  # Application Service
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NODE_ENV: production
+    image: my-app:latest
+    container_name: my-web-app
+    ports:
+      - "80:3000"
+      - "443:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://user:pass@db:5432/app
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - .env
+    volumes:
+      - ./app:/app
+      - logs:/app/logs
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Database Service
+  db:
+    image: postgres:13
+    container_name: postgres-db
+    environment:
+      - POSTGRES_DB=app
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - backend
+    secrets:
+      - db_password
+    restart: always
+
+  # Redis Service
+  redis:
+    image: redis:6-alpine
+    container_name: redis-cache
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend
+    restart: always
+
+  # Nginx Service
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./ssl:/etc/nginx/ssl
+    depends_on:
+      - web
+    networks:
+      - frontend
+    restart: unless-stopped
+
+# Top-level definitions
+volumes:
+  db_data:
+    driver: local
+  redis_data:
+    driver: local
+  logs:
+    driver: local
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+
+
+BEST PRACTICES KEY
+Urutan yang Disarankan:
+=========================
+services:
+  service-name:
+    # 1. Build/Image
+    build: ...
+    image: ...
+
+    # 2. Container config
+    container_name: ...
+    restart: ...
+
+    # 3. Networking
+    ports: ...
+    networks: ...
+
+    # 4. Environment
+    environment: ...
+    env_file: ...
+
+    # 5. Storage
+    volumes: ...
+
+    # 6. Dependencies
+    depends_on: ...
+
+    # 7. Runtime
+    command: ...
+    entrypoint: ...
+
+    # 8. Health & Monitoring
+    healthcheck: ...
+    logging: ...

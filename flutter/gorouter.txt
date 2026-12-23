@@ -1,0 +1,49 @@
+========
+GoRouter
+========
+
+Buat file: lib/app/router/app_router.dart
+
+import 'package:go_router/go_router.dart';
+import 'package:flutter/material.dart';
+
+final appRouter = GoRouter(
+  initialLocation: '/',
+  routes: [
+    GoRoute(
+      path: '/',
+      name: 'home',
+      builder: (context, state) {
+        return const Scaffold(
+          body: Center(
+            child: Text('Home Page'),
+          ),
+        );
+      },
+    ),
+  ],
+);
+
+
+Kemudian ubah lib/app/app.dart:
+
+import 'package:flutter/material.dart';
+import 'package:app_ui/app_ui.dart';
+
+import 'router/app_router.dart';
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp.router(
+      title: 'My Application',
+      debugShowCheckedModeBanner: false,
+      theme: AppUITheme.light(),
+      routerConfig: appRouter,
+    );
+  }
+}
+
+Sekarang navigasi sudah menggunakan GoRouter.

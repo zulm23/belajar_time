@@ -1,0 +1,115 @@
+src/
+├── domain/                          # Enterprise Business Rules
+│   ├── entities/                   # Business Objects
+│   │   ├── user.entity.ts
+│   │   ├── product.entity.ts
+│   │   └── index.ts
+│   ├── value-objects/              # Immutable Objects
+│   │   ├── email.vo.ts
+│   │   ├── money.vo.ts
+│   │   └── index.ts
+│   ├── repositories/               # Repository Interfaces
+│   │   ├── user-repository.interface.ts
+│   │   ├── product-repository.interface.ts
+│   │   └── index.ts
+│   ├── services/                   # Domain Services
+│   │   ├── user-service.domain.ts
+│   │   └── index.ts
+│   └── exceptions/                 # Domain Exceptions
+│       ├── domain.exception.ts
+│       └── index.ts
+├── application/                    # Application Business Rules
+│   ├── use-cases/                  # Use Cases/Application Services
+│   │   ├── user/
+│   │   │   ├── create-user.use-case.ts
+│   │   │   ├── get-user.use-case.ts
+│   │   │   └── index.ts
+│   │   ├── product/
+│   │   │   ├── create-product.use-case.ts
+│   │   │   └── index.ts
+│   │   └── index.ts
+│   ├── dto/                        # Data Transfer Objects
+│   │   ├── user/
+│   │   │   ├── create-user.dto.ts
+│   │   │   └── index.ts
+│   │   └── index.ts
+│   ├── interfaces/                 # Application Interfaces
+│   │   ├── crypto.interface.ts
+│   │   ├── email.interface.ts
+│   │   └── index.ts
+│   └── exceptions/                 # Application Exceptions
+│       └── index.ts
+├── infrastructure/                 # Frameworks & Drivers
+│   ├── persistence/                # Data Layer
+│   │   ├── repositories/           # Repository Implementations
+│   │   │   ├── user-repository.impl.ts
+│   │   │   ├── product-repository.impl.ts
+│   │   │   └── index.ts
+│   │   ├── models/                 # Database Models
+│   │   │   ├── user.model.ts
+│   │   │   └── product.model.ts
+│   │   ├── migrations/             # Database Migrations
+│   │   ├── seeders/                # Database Seeders
+│   │   └── database/               # Database Configuration
+│   │       └── index.ts
+│   ├── external/                   # External Services
+│   │   ├── email/                  # Email Service
+│   │   │   ├── nodemailer/
+│   │   │   └── sendgrid/
+│   │   ├── storage/                # File Storage
+│   │   │   ├── aws-s3/
+│   │   │   └── local/
+│   │   └── payment/                # Payment Gateways
+│   │       ├── stripe/
+│   │       └── midtrans/
+│   ├── security/                   # Security Layer
+│   │   ├── crypto/                 # Cryptography
+│   │   │   └── bcrypt.impl.ts
+│   │   ├── auth/                   # Authentication
+│   │   │   ├── jwt.strategy.ts
+│   │   │   └── index.ts
+│   │   └── index.ts
+│   └── config/                     # Configuration
+│       ├── database.config.ts
+│       ├── app.config.ts
+│       └── index.ts
+├── presentation/                   # Interface Adapters
+│   ├── controllers/                # Controllers
+│   │   ├── http/                   # HTTP Controllers
+│   │   │   ├── user.controller.ts
+│   │   │   ├── product.controller.ts
+│   │   │   └── index.ts
+│   │   └── graphql/                # GraphQL Resolvers
+│   │       ├── user.resolver.ts
+│   │       └── product.resolver.ts
+│   ├── middleware/                 # Middleware
+│   │   ├── auth.middleware.ts
+│   │   ├── validation.middleware.ts
+│   │   └── index.ts
+│   ├── validators/                 # Request Validators
+│   │   ├── user/
+│   │   │   ├── create-user.validator.ts
+│   │   │   └── index.ts
+│   │   └── index.ts
+│   └── serializers/                # Response Serializers
+│       ├── user.serializer.ts
+│       └── index.ts
+├── shared/                         # Shared Utilities
+│   ├── utils/                      # Utility Functions
+│   │   ├── logger.ts
+│   │   ├── helpers.ts
+│   │   └── index.ts
+│   ├── constants/                  # Constants
+│   │   ├── app.constants.ts
+│   │   ├── error.constants.ts
+│   │   └── index.ts
+│   ├── types/                      # Global Types
+│   │   ├── common.types.ts
+│   │   └── index.ts
+│   └── decorators/                 # Custom Decorators
+│       ├── validation.decorator.ts
+│       └── index.ts
+└── bootstrap/                      # Application Bootstrap
+    ├── app.ts                      # App Configuration
+    ├── server.ts                   # Server Startup
+    └── container.ts                # Dependency Injection

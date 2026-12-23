@@ -1,0 +1,408 @@
+Alur standar untuk memindahkan kode dari lingkungan lokal hingga ke production (prod) menggunakan sistem kontrol versi (seperti Git) dan pipeline CI/CD otomatis agar perubahan aman serta minim risiko.
+Berikut adalah tahapan lengkapnya:
+
+
+1. Dari Lokal ke Tester (Staging / QA)
+---------------------------------------------------
+Tahap ini bertujuan untuk menguji fitur baru di lingkungan yang mirip dengan production sebelum dilihat oleh pengguna asli.
+• Pengembangan di Lokal:
+  Anda menulis kode dan melakukan pengujian dasar (seperti unit test) di komputer lokal pada branch khusus fitur (misalnya feature/nama-fitur).
+
+• Push & Pull Request (PR):
+  Kode dikirim (push) ke repositori pusat (GitHub/GitLab), jika menggunakan github atau gitlab
+  lalu Anda membuat Pull Request atau Merge Request menuju branch pengujian (biasanya bernama develop, staging, atau qa).
+
+• Code Review:
+  Rekan tim memeriksa kualitas dan keamanan kode sebelum menyetujui penggabungan (merge).
+
+• Build & Deploy Otomatis:
+  Setelah di-merge, sistem CI/CD otomatis menjalankan automated test, membungkus aplikasi (build), dan mengirimkannya ke server Tester/Staging.
+
+• Pengujian QA / UAT:
+  Tim QA (Quality Assurance) atau klien melakukan pengujian fungsional, integrasi, dan antarmuka di server ini.
+  Jika ditemukan bug, proses kembali ke lokal untuk diperbaiki.
+
+
+2. Dari Tester ke Production (Prod)
+-------------------------------------------
+Tahap ini adalah proses rilis aplikasi ke publik setelah semua fitur dinyatakan lolos uji.
+• Persetujuan Rilis (Sign-off):
+  Tim QA dan Product Manager memberikan persetujuan bahwa aplikasi di server tester sudah stabil dan bebas dari bug kritis.
+
+• Merge ke Branch Utama:
+  Kode dari branch staging/develop digabungkan ke branch produksi (biasanya main atau master),
+  sering kali disertai pemberian label versi (seperti v1.2.0).
+
+• Backup & Persiapan Infrastruktur:
+  Sebelum rilis, sistem atau tim DevOps melakukan pencadangan (backup) database dan menyiapkan skrip migrasi data jika ada perubahan struktur tabel.
+
+• Deploy ke Production:
+  Pipeline CI/CD kembali berjalan untuk melakukan build versi final dan men-deploy-nya ke server Production.
+  Proses ini sering menggunakan strategi zero-downtime (seperti Blue-Green atau Rolling Update) agar pengguna tidak merasakan aplikasi mati saat pembaruan berlangsung.
+
+• Smoke Test & Monitoring:
+  Tim melakukan pengecekan cepat (sanity/smoke test) langsung di production untuk memastikan fitur utama berjalan normal, serta memantau log error dan performa server secara real-time.
+
+
+Ringkasan Perbandingan Lingkungan
+----------------------------------------
+Aspek	            Lokal	Tester (Staging)	                            Production (Prod)
+-------------------------------------------------------------------------------------------
+Pengguna	        Developer	Tim QA, Developer, Klien	                Pengguna akhir (Publik)
+Database	        Data dummy / sampel	Data tiruan mirip prod	        Data asli (Live)
+Branch            Git	feature/*	develop / staging	                    main / master
+Tujuan Utama	    Menulis & debug kode	Mencari bug & UAT	            Layanan utama bisnis
+
+
+
+=======================================
+ALUR JIKA MENGGUNAKAN 1 VM
+=======================================
+
+1. Arsitektur di dalam VM
+---------------------------------------------
+Anda akan membagi VM menjadi dua direktori kerja yang terpisah sepenuhnya,
+diatur oleh satu pintu gerbang (Nginx/Traefik) untuk mengarahkan domain:
+• https://domainanda.com → Mengarah ke container Tester (Port internal 8081).
+• https://domainanda.com → Mengarah ke container Production (Port internal 8080).
+
+
+2. Struktur Folder di Server VM
+------------------------------------------------------
+Buat dua folder terpisah di dalam VM Anda (misalnya di /opt/ atau /var/www/):
+/var/www/
+├── app-tester/          # Clone dari branch 'staging'
+│   ├── docker-compose.yml
+│   └── .env
+└── app-prod/            # Clone dari branch 'main'
+    ├── docker-compose.yml
+    └── .env
+
+
+3. Konfigurasi Docker Compose (Isolasi Total)
+-------------------------------------------------------
+Pastikan nama container, network, volume database, dan port berbeda antara Tester dan Prod agar tidak bentrok.
+
+A. File /var/www/app-tester/docker-compose.yml
+----------------------------------------------
+services:
+  web-tester:
+    build: .
+    container_name: app_web_tester
+    restart: always
+    ports:
+      - "127.0.0.1:8081:80" # Hanya bisa diakses lokal oleh Nginx
+    env_file: .env
+    networks:
+      - net-tester
+
+  db-tester:
+    image: postgres:15-alpine # Sesuaikan dengan DB Anda
+    container_name: app_db_tester
+    restart: always
+    volumes:
+      - db_data_tester:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: db_tester
+      POSTGRES_USER: user_tester
+      POSTGRES_PASSWORD: password_tester
+    networks:
+      - net-tester
+
+volumes:
+  db_data_tester:
+
+networks:
+  net-tester:
+
+
+
+B. File /var/www/app-prod/docker-compose.yml
+--------------------------------------------------
+services:
+  web-prod:
+    build: .
+    container_name: app_web_prod
+    restart: always
+    ports:
+      - "127.0.0.1:8080:80" # Port berbeda dari tester
+    env_file: .env
+    networks:
+      - net-prod
+
+  db-prod:
+    image: postgres:15-alpine
+    container_name: app_db_prod
+    restart: always
+    volumes:
+      - db_data_prod:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: db_prod
+      POSTGRES_USER: user_prod
+      POSTGRES_PASSWORD: password_prod_kuat
+    networks:
+      - net-prod
+
+volumes:
+  db_data_prod:
+
+networks:
+  net-prod:
+Use code with caution.
+
+
+4. Routing Domain dengan Nginx (di Host VM)
+----------------------------------------------------
+Install Nginx di VM Anda, lalu buat konfigurasi untuk meneruskan trafik berdasarkan subdomain:
+
+# Konfigurasi Tester (/etc/nginx/sites-available/tester)
+server {
+    listen 80;
+    server_name https://domainanda.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+
+# Konfigurasi Production (/etc/nginx/sites-available/prod)
+server {
+    listen 80;
+    server_name domainanda.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+
+(Gunakan Certbot setelahnya untuk mengaktifkan HTTPS gratis pada kedua domain tersebut).
+
+
+5. Alur Kerja Deploy Harian (Manual & Otomatis)
+----------------------------------------------------
+
+Tahap A: Lokal → Tester
+------------------------------
+1. Lokal:
+  Selesai coding di branch feature/baru, lalu git push ke GitHub/GitLab dan lakukan Merge/Pull Request ke branch staging.
+
+2. Server VM:
+  Masuk ke folder tester, tarik perubahan terbaru, dan bangun ulang container
+
+cd /var/www/app-tester
+git pull origin staging
+docker compose up -d --build
+
+
+Tahap B: Tester → Production
+------------------------------
+1. Git:
+  Setelah lolos uji, lakukan Merge/Pull Request dari branch staging ke branch main.
+2. Proxmox / DB Backup (Sangat Disarankan):
+  Sebelum update production, buat Snapshot VM di Proxmox atau dump database production untuk jaga-jaga jika terjadi kegagalan migrasi.
+3. Server VM:
+  Masuk ke folder production dan perbarui container
+
+cd /var/www/app-prod
+git pull origin main
+docker compose up -d --build
+
+
+Tips Penting untuk 1 VM (Proxmox)
+----------------------------------------
+• Batasi Resource Container Tester:
+  Tambahkan mem_limit dan cpus di docker-compose.yml milik Tester agar jika ada bug (seperti memory leak atau infinite loop) saat pengujian, VM tidak hang dan aplikasi Production tetap berjalan lancar.
+
+• Otomatisasi dengan CI/CD:
+  Jika tidak ingin mengetik perintah SSH secara manual, Anda bisa memasang GitHub Actions atau GitLab Runner yang otomatis menjalankan skrip git pull && docker compose up -d --build setiap kali ada merge ke staging atau main.
+
+
+
+=================================================================
+MENGGUNAKAN GIT BARE DI SERVER (TANPA GITHUB ATAU GITLAB)
+=================================================================
+Karena tidak menggunakan GitHub atau GitLab, solusi terbaik dan paling ringan untuk deploy otomatis di server sendiri adalah memanfaatkan Git Bare Repository dengan fitur post-receive hook.
+
+Dengan cara ini, setiap kali Anda menjalankan perintah git push dari komputer lokal langsung ke server VM Anda, server akan otomatis mengekstrak kode dan melakukan build Docker secara mandiri.
+
+Berikut adalah langkah implementasinya di VM Proxmox Anda:
+
+1. Arsitektur Alur Push Langsung ke Server
+--------------------------------------------------
+• Repositori Pusat (Bare Repo):
+  Menyimpan riwayat kode Git di dalam VM (/var/repo/app.git).
+
+• Git Hook (post-receive): Skrip otomatis di dalam Bare Repo yang mendeteksi branch mana yang baru saja di-push:
+	• Jika yang di-push adalah branch staging → otomatis build & deploy ke /var/www/app-tester.
+	• Jika yang di-push adalah branch main → otomatis build & deploy ke /var/www/app-prod.
+
+2. Setup di Server VM (Dilakukan Sekali Saja)
+----------------------------------------------------
+A. Buat Bare Repository dan Folder Target
+Masuk ke VM Anda via SSH, lalu jalankan perintah berikut:
+
+# 1. Buat folder untuk bare repository
+mkdir -p /var/repo/app.git
+cd /var/repo/app.git
+git init --bare
+# 2. Buat folder kerja untuk Tester dan Prod
+mkdir -p /var/www/app-tester
+mkdir -p /var/www/app-prod
+
+
+B. Buat Skrip Otomatisasi (post-receive hook)
+Buat file post-receive di dalam folder hooks pada bare repository: nano /var/repo/app.git/hooks/post-receive
+
+Isi dengan skrip berikut:
+#!/bin/bash
+while read oldrev newrev ref
+do
+    # Ambil nama branch yang baru saja di-push
+    branch=$(echo $ref | cut -d/ -f3)
+    if [ "$branch" == "staging" ]; then
+        echo ">>> Menerima push ke branch STAGING. Memulai deploy ke TESTER..."
+        git --work-tree=/var/www/app-tester --git-dir=/var/repo/app.git checkout -f staging
+        cd /var/www/app-tester
+        docker compose up -d --build
+        echo ">>> Deploy TESTER selesai!"
+    elif [ "$branch" == "main" ]; then
+        echo ">>> Menerima push ke branch MAIN. Memulai deploy ke PRODUCTION..."
+        git --work-tree=/var/www/app-prod --git-dir=/var/repo/app.git checkout -f main
+        cd /var/www/app-prod
+        docker compose up -d --build
+        echo ">>> Deploy PRODUCTION selesai!"
+    fi
+done
+Simpan file (Ctrl+O, Enter, Ctrl+X), lalu beri izin eksekusi:
+chmod +x /var/repo/app.git/hooks/post-receive
+(Catatan: Pastikan file .env dan docker-compose.yml milik Tester dan Prod sudah diletakkan secara manual di masing-masing
+folder /var/www/app-tester dan /var/www/app-prod,
+serta masukkan .env ke dalam .gitignore agar tidak tertimpa).
+
+
+3. Setup di Komputer Lokal Anda
+----------------------------------------------------
+Arahkan remote Git di proyek lokal Anda langsung ke alamat IP VM Proxmox:
+
+# Tambahkan remote server (ganti user dan IP_VM sesuai server Anda)
+
+git remote add server user@IP_VM:/var/repo/app.git
+
+(Sangat disarankan menggunakan SSH Key dari lokal ke server agar Anda tidak perlu mengetik password setiap kali melakukan git push).
+
+
+4. Cara Penggunaan Sehari-hari (Alur Deploy)
+----------------------------------------------------
+Tahap 1: Push ke Tester (staging)
+------------------------------------
+1. Pastikan Anda bekerja di branch staging (atau merge fitur Anda ke staging di lokal):
+  git checkout staging
+  git merge feature/baru
+2. Kirim kode ke server:git push server staging
+3. Terminal lokal Anda akan langsung menampilkan proses build Docker dari server hingga selesai. Hasilnya bisa langsung dicek di URL Tester.
+
+
+Tahap 2: Promosi ke Production (main)
+------------------------------------------
+1. Setelah pengujian di Tester dinyatakan aman, gabungkan branch staging ke main di komputer lokal Anda:
+  git checkout main
+  git merge staging
+2. Kirim ke production di server :git push server main
+3. Skrip post-receive otomatis memperbarui aplikasi production tanpa mengganggu kontainer tester.
+
+
+===============================================
+Merge ke main Sebaiknya di Komputer Lokal
+===============================================
+• Sinkronisasi Riwayat Git:
+  Jika Anda melakukan merge langsung di server, komputer lokal Anda tidak akan tahu bahwa main sudah diperbarui.
+  Nantinya Anda harus melakukan git pull lagi di lokal agar tidak terjadi konflik (divergent branches).
+
+• Cara Kerja Bare Repo:
+  Repositori /var/repo/app.git di server adalah bare repository (tidak memiliki folder kerja/file proyek, hanya berisi database riwayat Git).
+  Anda tidak bisa menjalankan perintah git merge secara langsung di dalam bare repository.
+
+
+Alur Lengkap yang Paling Rapi
+========================================
+
+Di Komputer Lokal (Milik Anda)
+
+Anda memiliki 3 branch:
+1. fitur-a: Tempat Anda menulis dan menguji kode baru.
+2. staging: Penampung fitur-fitur yang siap diuji di server Tester.
+3. main: Kode bersih yang sedang berjalan di server Production.
+
+Langkah Eksekusi Sehari-hari:
+
+1. Selesai coding di lokal: Anda mengerjakan kode di branch fitur-a.
+2. Deploy ke Tester:
+	• Pindah ke staging di lokal: git checkout staging
+	• Gabungkan fitur-a: git merge fitur-a
+	• Kirim ke server: git push server staging (Server otomatis menjalankan Docker untuk Tester).
+3. Pengujian: Cek hasil aplikasi di URL Tester. Jika ada bug, perbaiki lagi di fitur-a, lalu ulangi langkah ke-2.
+4. Deploy ke Production (Jika Tester sudah OK):
+	• Pindah ke main di lokal: git checkout main
+	• Gabungkan staging: git merge staging
+	• Kirim ke server: git push server main (Server otomatis menjalankan Docker untuk Production).
+
+
+Catatan Tambahan untuk Keamanan
+
+• Amankan Branch main:
+  Biasakan untuk tidak pernah menulis kode langsung di branch main maupun staging.
+  Biarkan kedua branch tersebut hanya menerima hasil merge agar riwayat perubahan tetap bersih dan mudah di-rollback jika terjadi kesalahan.
+
+• Rollback Cepat:
+  Jika suatu saat versi baru di main bermasalah di production, Anda cukup menjalankan git revert di komputer lokal lalu git push server main untuk mengembalikan server ke kondisi semula dalam hitungan detik.
+
+
+===============================================================
+ALUR JIKA MENGGUNAKAN 2 VM (TESTER DAN PROD TERPISAH)
+===============================================================
+
+
+1. Perbandingan 1 VM vs 2 VM di Proxmox
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+Aspek	                    1 VM (Gabungan)	                                                                      2 VM (Terpisah) - Rekomendasi
+------------------------------------------------------------------------------------------------------------------------------------------------------
+Isolasi Resource	        Berbagi CPU & RAM;                                  Terisolasi total di level hypervisor Proxmox.
+                          proses docker build di tester bisa membebani prod.
+
+Keamanan & Stabilitas	    Jika OS/Docker di VM mengalami crash atau           Masalah pada OS, jaringan, atau
+                          disk penuh akibat tester, prod ikut mati.           disk di VM tester sama sekali tidak menyentuh prod.
+
+Uji Coba Sistem	          Sulit menguji perubahan konfigurasi OS,             Bisa menguji perubahan sistem operasi atau database
+                          firewall, atau versi Docker baru.                   secara aman sebelum diterapkan ke prod.
+
+Manajemen Snapshot	      Snapshot Proxmox mencampur data tester dan prod.	  Backup dan snapshot VM prod jauh lebih bersih, cepat, dan spesifik.
+
+Konsumsi Resource	        Lebih hemat RAM dan kapasitas disk                  Membutuhkan alokasi RAM dan disk ekstra untuk menjalankan 2 sistem operasi.
+                          (hanya menjalankan 1 OS).
+
+
+
+2. Apakah Konsepnya Sama Jika Menggunakan 2 VM?
+------------------------------------------------------------
+Ya, konsep intinya tetap sama, Anda tetap menggunakan Git Bare Repository dan post-receive hook.
+Perbedaannya hanya terletak pada pemisahan tujuan git remote di komputer lokal Anda:
+
+1. Di Masing-Masing VM (Tester & Prod):
+	• Anda cukup menyiapkan 1 folder proyek dan 1 bare repository di tiap VM (tidak perlu lagi memisahkan port 8080 vs 8081 atau membuat dua file docker-compose.yml di satu server).
+	• Di VM Tester, post-receive hook hanya mendengarkan branch staging.
+	• Di VM Prod, post-receive hook hanya mendengarkan branch main.
+
+2. Di Komputer Lokal Anda:
+Anda cukup mendaftarkan dua alamat remote yang mengarah ke masing-masing IP VM
+# Daftarkan remote untuk masing-masing VM
+git remote add tester user@IP_VM_TESTER:/var/repo/app.git
+git remote add prod user@IP_VM_PROD:/var/repo/app.git
+
+3. Alur Deploy Sehari-hari:
+	• Kirim ke Tester: git push tester staging
+	• Kirim ke Production: git push prod main
+

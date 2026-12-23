@@ -1,0 +1,560 @@
+=======================================================
+Struktur Monorepo Flutter + Bun + Docker + Nginx
+=======================================================
+Untuk kebutuhan project sekolah yang sedang kamu bangun, saya merekomendasikan menggunakan monorepo multi-platform.
+
+Artinya, seluruh source code aplikasi Flutter, backend Bun, package reusable, dan konfigurasi infrastruktur Docker berada dalam satu repository Git.
+
+Namun, setiap bagian tetap memiliki tanggung jawab dan lingkungan pengembangan masing-masing.
+
+Ada satu hal penting: Melos tidak bertugas mengelola backend Bun dan Docker.
+Melos tetap digunakan untuk Flutter, sedangkan Bun mempunyai package manager dan workspace sendiri.
+Docker digunakan untuk menjalankan layanan backend dan infrastruktur.
+                    PROJECT ROOT
+                         |
+          +--------------+--------------+
+          |              |              |
+       FLUTTER         BACKEND        INFRA
+          |              |              |
+      Melos + Dart      Bun          Docker
+      Workspace       Workspace         |
+          |              |          +---+----+
+      +---+---+          |          |        |
+      |       |       ElysiaJS    Nginx  PostgreSQL
+   Parent  Teacher       |
+     App     App       Drizzle
+                        |
+                    PostgreSQL
+
+
+
+Struktur folder keseluruhan
+=============================
+
+project-root/
+│
+├── apps/
+│   │
+│   ├── parent_app/                # Flutter Mobile
+│   │   ├── lib/
+│   │   │   ├── core/
+│   │   │   └── features/
+│   │   ├── test/
+│   │   └── pubspec.yaml
+│   │
+│   ├── teacher_app/               # Flutter Desktop
+│   │   ├── lib/
+│   │   │   ├── core/
+│   │   │   └── features/
+│   │   ├── test/
+│   │   └── pubspec.yaml
+│   │
+│   └── api/                       # Bun Backend
+│       ├── src/
+│       │   ├── domain/
+│       │   │   ├── entities/
+│       │   │   ├── repositories/
+│       │   │   └── value_objects/
+│       │   │
+│       │   ├── application/
+│       │   │   ├── use_cases/
+│       │   │   └── services/
+│       │   │
+│       │   ├── infrastructure/
+│       │   │   ├── database/
+│       │   │   │   ├── schema/
+│       │   │   │   ├── migrations/
+│       │   │   │   └── seeders/
+│       │   │   ├── repositories/
+│       │   │   └── external/
+│       │   │
+│       │   ├── presentation/
+│       │   │   ├── http/
+│       │   │   │   ├── routes/
+│       │   │   │   ├── controllers/
+│       │   │   │   ├── middlewares/
+│       │   │   │   └── plugins/
+│       │   │   └── validators/
+│       │   │
+│       │   ├── config/
+│       │   └── main.ts
+│       │
+│       ├── test/
+│       ├── package.json
+│       └── tsconfig.json
+│
+├── packages/
+│   │
+│   ├── shared_ui/                 # Flutter Reusable Widgets
+│   │   ├── lib/
+│   │   └── pubspec.yaml
+│   │
+│   └── shared_contract/           # API Contract (Opsional)
+│       └── openapi/
+│
+├── infra/
+│   │
+│   ├── docker/
+│   │   ├── docker-compose.yaml
+│   │   ├── Dockerfile.api
+│   │   │
+│   │   └── nginx/
+│   │       ├── nginx.conf
+│   │       └── conf.d/
+│   │           └── default.conf
+│   │
+│   ├── scripts/
+│   │   ├── deploy.sh
+│   │   └── backup-db.sh
+│   │
+│   └── postgres/
+│       └── init/
+│
+├── docs/
+│   ├── architecture/
+│   ├── api/
+│   └── database/
+│
+├── pubspec.yaml                   # Dart Workspace + Melos
+├── package.json                  # Bun Workspace
+├── bun.lock
+├── analysis_options.yaml
+├── .gitignore
+├── .dockerignore
+├── .env.example
+└── README.md
+
+
+Struktur tersebut memisahkan tiga hal yang penting:
+1. Source code aplikasi.
+2. Source code backend.
+3. Infrastruktur deployment.
+Dengan demikian, konfigurasi Docker tidak bercampur dengan business logic backend.
+
+
+
+Pengelolaan Flutter menggunakan Melos
+==========================================
+Pada pubspec.yaml root:
+
+name: school_workspace
+
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+workspace:
+  - apps/parent_app
+  - apps/teacher_app
+  - packages/shared_ui
+
+dev_dependencies:
+  melos: ^8.0.0
+
+
+
+Pengelolaan backend menggunakan Bun
+=====================================
+Bun memiliki fitur workspace sendiri.
+Bun Workspace memungkinkan beberapa package JavaScript atau TypeScript berada dalam satu repository dan berbagi dependency management.
+
+Untuk tahap awal, backend kamu cukup menjadi satu workspace tersendiri.
+
+Root package.json:
+{
+  "name": "school-backend-workspace",
+  "private": true,
+  "workspaces": [
+    "apps/api"
+  ]
+}
+
+apps/api/package.json:
+
+{
+  "name": "@school/api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "bun --watch src/main.ts",
+    "start": "bun src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "elysia": "^1.0.0",
+    "drizzle-orm": "^0.0.0",
+    "postgres": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "drizzle-kit": "latest",
+    "typescript": "latest"
+  }
+}
+
+Catatan: versi dependency di atas hanya ilustrasi.
+Gunakan versi kompatibel terbaru ketika instalasi, jangan menyalin versi ilustratif tersebut sebagai versi produksi.
+
+Jalankan dari root: bun install
+
+Bun akan membuat bun.lock di root dan mengelola dependency backend.
+
+Untuk menjalankan backend: bun run --filter @school/api dev
+Untuk menjalankan type checking: bun run --filter @school/api typecheck
+
+Dokumentasi: Bun Workspaces  https://bun.sh/docs/pm/workspaces
+
+
+==================================================
+Struktur Clean Architecture untuk Bun Backend
+==================================================
+Karena kamu menggunakan Bun, Elysia, Drizzle ORM, dan PostgreSQL, saya menyarankan pembagian layer berikut.
+
+apps/api/src/
+│
+├── domain/
+│   ├── entities/
+│   ├── repositories/
+│   └── value_objects/
+│
+├── application/
+│   ├── use_cases/
+│   └── services/
+│
+├── infrastructure/
+│   ├── database/
+│   │   ├── drizzle/
+│   │   │   ├── schema/
+│   │   │   ├── migrations/
+│   │   │   └── seeders/
+│   │   │
+│   │   └── connection.ts
+│   │
+│   ├── repositories/
+│   └── external/
+│
+├── presentation/
+│   └── http/
+│       ├── routes/
+│       ├── controllers/
+│       ├── middlewares/
+│       ├── plugins/
+│       └── validators/
+│
+├── config/
+│   ├── env.ts
+│   └── app_config.ts
+│
+└── main.ts
+
+
+Tanggung jawab setiap layer
+Layer	                Tanggung jawab
+==========================================================================
+Domain	              Entity, aturan bisnis inti, repository interface
+Application	          Use case dan orkestrasi bisnis
+Infrastructure	      Implementasi database, Drizzle, repository, layanan eksternal
+Presentation	        HTTP routes, controller, middleware, validasi request
+Config	              Environment dan konfigurasi aplikasi
+
+Contoh alur request:
+HTTP Request =>Presentation
+     |
+     v
+Elysia Route =>Presentation
+     |
+     v
+Controller =>Presentation
+     |
+     v
+Use Case =>Application
+     |
+     v
+Repository Interface =>Domain
+     |
+     v
+Repository Implementation =>Infrastructure
+     |
+     v
+Drizzle ORM =>Infrastructure
+     |
+     v
+PostgreSQL =>Infrastructure
+
+Dengan struktur ini, domain dan application tidak bergantung langsung pada Elysia ataupun Drizzle.
+
+Catatan: Karena kamu memilih validasi bawaan Elysia tanpa Zod, validator request dapat menggunakan t.Object(), t.String(), t.Number(), dan tipe bawaan Elysia.
+
+
+
+Struktur Docker dan Nginx
+====================================
+infra/
+│
+├── docker/
+│   ├── docker-compose.yaml
+│   ├── Dockerfile.api
+│   │
+│   └── nginx/
+│       ├── nginx.conf
+│       └── conf.d/
+│           └── default.conf
+│
+├── postgres/
+│   └── init/
+│
+└── scripts/
+    ├── deploy.sh
+    └── backup-db.sh
+
+
+Pembagian tugas:
+Dockerfile.api => Berisi instruksi untuk membangun image backend Bun.
+=====================================================================
+Buat file infra/docker/Dockerfile.api:
+
+FROM oven/bun:1 AS base
+
+WORKDIR /app
+
+# Root workspace
+COPY package.json bun.lock ./
+
+# Backend package
+COPY apps/api/package.json ./apps/api/package.json
+
+# Install dependencies
+RUN bun install --filter @school/api --frozen-lockfile
+
+# Copy backend source
+COPY apps/api ./apps/api
+
+WORKDIR /app/apps/api
+
+EXPOSE 3000
+
+CMD ["bun", "run", "start"]
+
+Docker build context nantinya menggunakan root project agar Bun dapat membaca package.json dan bun.lock milik workspace.
+
+
+
+docker-compose.yaml
+================================
+Mengatur layanan yang berjalan bersama:
+- API Bun.
+- Nginx.
+- PostgreSQL.
+
+File infra/docker/docker-compose.yaml:
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+
+    restart: unless-stopped
+
+    env_file:
+      - ../../.env
+
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - backend
+
+  nginx:
+    image: nginx:alpine
+
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+    depends_on:
+      - api
+
+    networks:
+      - backend
+
+  postgres:
+    image: postgres:17-alpine
+
+    restart: unless-stopped
+
+    env_file:
+      - ../../.env
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+    networks:
+      - backend
+
+volumes:
+  postgres_data:
+
+networks:
+  backend:
+    driver: bridge
+
+
+Pada konfigurasi ini:
+- PostgreSQL tidak memiliki port publik.
+- API hanya dapat diakses melalui jaringan internal Docker.
+- Nginx menjadi satu-satunya pintu masuk dari luar.
+- Data PostgreSQL disimpan dalam Docker volume agar tetap ada ketika container dibuat ulang.
+
+Untuk menjalankan:docker compose -f infra/docker/docker-compose.yaml up -d --build
+
+Untuk melihat log: docker compose -f infra/docker/docker-compose.yaml logs -f
+
+Catatan produksi: Dockerfile di atas merupakan titik awal.
+Sebelum deployment produksi, sebaiknya dibuat multi-stage build, pemisahan migration job, pengelolaan secret, dan konfigurasi TLS yang sebenarnya.
+Konfigurasi Nginx di atas baru menyediakan HTTP; port 443 belum aktif hanya dengan membuka port tersebut.
+
+
+
+nginx/ =>Mengatur reverse proxy, routing, header, dan konfigurasi HTTP/HTTPS.
+============================================================================
+File infra/docker/nginx/conf.d/default.conf:
+
+server {
+    listen 80;
+
+    server_name _;
+
+    location / {
+        proxy_pass http://api:3000;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+
+        proxy_set_header X-Forwarded-For
+            $proxy_add_x_forwarded_for;
+
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+Nginx akan meneruskan seluruh request ke service bernama api pada port 3000.
+
+
+
+postgres/ =>Menyimpan script inisialisasi database jika diperlukan.
+=========================================================================
+
+Gambaran komunikasi Docker
+              INTERNET
+                  |
+                  v
+             PUBLIC IP
+                  |
+                  v
+             NGINX :80/:443
+                  |
+                  v
+             Bun API :3000
+                  |
+                  v
+             PostgreSQL :5432
+
+
+Semua komunikasi internal menggunakan Docker Network.
+Port PostgreSQL dan API tidak perlu diekspos ke internet.
+
+
+==============================
+Environment Variable
+==============================
+Saya menyarankan satu file .env.example di root sebagai template konfigurasi.
+# Application
+NODE_ENV=production
+PORT=3000
+HOST=0.0.0.0
+
+# PostgreSQL
+POSTGRES_USER=school_user
+POSTGRES_PASSWORD=change_this_password
+POSTGRES_DB=school_db
+
+# Database URL
+DATABASE_URL=postgres://school_user:change_this_password@postgres:5432/school_db
+
+Kemudian buat .env berdasarkan template tersebut.
+
+Perhatikan:
+- Ketika API berjalan di Docker, hostname database adalah postgres, yaitu nama service Docker Compose.
+- Ketika API berjalan langsung di komputer untuk development, hostname biasanya localhost.
+- Jangan pernah memasukkan .env ke Git.
+
+
+Bagaimana menjalankan seluruh project?
+=========================================
+Kita mempunyai tiga sistem yang berbeda.
+Kebutuhan	                          Perintah
+========================================
+Install Flutter dependencies	      dart run melos bootstrap
+Analyze Flutter	                    dart run melos analyze
+Install Bun dependencies	          bun install
+Jalankan backend	                  bun run --filter @school/api dev
+Jalankan Docker	                    docker compose -f infra/docker/docker-compose.yaml up -d
+Lihat log Docker	                  docker compose -f infra/docker/docker-compose.yaml logs -f
+
+Saat development, kamu tidak harus menjalankan API di Docker. Kamu bisa menjalankan Bun langsung di komputer dan PostgreSQL menggunakan Docker.
+
+Ini biasanya lebih nyaman karena perubahan source code backend langsung terdeteksi oleh Bun Watch.
+
+Rekomendasi final arsitektur
+Untuk project sekolah ini, saya menyarankan pembagian berikut:
+Komponen	                          Pengelola
+============================================================
+Flutter Mobile	                    Melos + Dart Workspace
+Flutter Desktop	                    Melos + Dart Workspace
+Flutter Shared UI	                  Melos + Dart Workspace
+Bun Backend	                        Bun
+Bun Dependencies	                  Bun Workspace
+Database	                          PostgreSQL + Drizzle
+API Framework	                      Elysia
+API Contract	                      OpenAPI
+Reverse Proxy	                      Nginx
+Container	                          Docker Compose
+
+
+
+Urutan pengerjaan yang saya sarankan
+Jangan langsung membangun semuanya sekaligus. Kerjakan secara bertahap:
+1. Fondasi monorepo: buat struktur folder, Dart Workspace, Melos, dan Bun Workspace.
+2. Flutter: setup aplikasi dan reusable widget.
+3. Backend: setup Bun, Elysia, Drizzle, PostgreSQL, dan Clean Architecture.
+4. API Contract: setup OpenAPI dan generator model Dart.
+5. Infrastructure: setup Docker, Nginx, PostgreSQL, dan HTTPS.
+6. Deployment: deploy ke Debian VM Proxmox dengan IP publik statis.
+Satu keputusan arsitektur yang penting: jangan menjadikan Docker sebagai bagian dari source code backend. Docker adalah lapisan deployment. Dengan pemisahan ini, backend tetap bisa dijalankan secara mandiri untuk development, testing, dan debugging tanpa harus selalu membangun ulang container.
+
+Struktur ini sudah cukup kuat untuk menjadi fondasi monorepo jangka panjang, tanpa membuat arsitektur terlalu kompleks sejak awal.

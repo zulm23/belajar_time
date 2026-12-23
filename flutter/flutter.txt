@@ -1,0 +1,956 @@
+
+=======================
+COMMAND LINE
+=======================
+
+dart pub global deactivate trina_grid
+flutter pub global deactivate trina_grid
+  Hapus package tertentu
+
+dart pub global list
+  Cek daftar package global (Opsional):
+
+flutter doctor
+  Mengecek kesiapan sistem, SDK, Android Studio, Xcode, dan perangkat yang terhubung.
+
+flutter create <nama_projek>
+	Membuat proyek Flutter baru.
+
+flutter run
+	Menjalankan aplikasi di emulator atau perangkat fisik (mode debug).
+
+flutter pub get
+  Mengunduh semua package yang terdaftar di pubspec.yaml.
+
+flutter pub add <nama_package>
+	Menambahkan package baru langsung ke pubspec.yaml dan menginstalnya.
+
+flutter clean
+  Menghapus folder build/ dan .dart_tool/ untuk mengatasi error cache/build.
+
+flutter build apk
+  Membuat file instalasi Android (.apk) siap rilis.
+
+flutter build appbundle
+  Membuat file Android App Bundle (.aab) untuk diunggah ke Google Play Store.
+
+flutter devices
+  Menampilkan daftar emulator atau HP yang sedang terhubung.
+
+flutter upgrade
+  Memperbarui versi Flutter SDK ke versi terbaru.
+
+
+Manajemen Dependensi Lanjutan
+ ===============================
+ 
+flutter pub remove <nama_package>
+  Menghapus package dari pubspec.yaml sekaligus membersihkan dependensinya.
+  
+flutter pub deps
+  Menampilkan pohon ketergantungan (dependency tree) untuk melacak konflik versi antar-package.
+  
+dart pub cache repair
+  Menginstal ulang semua package yang ada di cache sistem jika terjadi kerusakan file (corrupt).
+
+
+2. Perintah Dart CLI (Logika, Backend, & Manajemen Package)
+
+Perintah ini digunakan untuk proyek Dart murni maupun tugas-tugas dasar di dalam proyek Flutter:
+
+Perintah	Fungsi Utama
+dart create <nama_projek>	Membuat proyek Dart murni (console app, web, atau server).
+dart run	Menjalankan file atau aplikasi Dart.
+dart format .	Merapikan format penulisan kode di seluruh folder secara otomatis.
+dart analyze	Menganalisis kode untuk mencari error, warning, atau kode yang tidak terpakai.
+dart fix --apply	Memperbaiki peringatan kode (lints) atau sintaks usang secara otomatis.
+dart test	Menjalankan unit test yang ada di dalam folder test/.
+dart pub outdated	Mengecek package mana saja yang memiliki versi pembaruan.
+dart pub upgrade	Memperbarui versi package di proyek sesuai batasan di pubspec.yaml.
+dart pub cache clean	Membersihkan seluruh cache package yang tersimpan di komputer.
+
+
+3. Shortcut Interaktif (Saat flutter run Berjalan)
+
+Ketika aplikasi sedang berjalan di terminal lewat flutter run, Anda bisa menekan tombol berikut langsung di terminal tanpa mengetik ulang perintah:
+• r : Hot Reload (memuat ulang perubahan kode UI dalam hitungan detik tanpa mereset state aplikasi).
+• R (huruf kapital) : Hot Restart (memulai ulang aplikasi dari awal).
+• q : Keluar/menghentikan aplikasi yang sedang berjalan.
+• h : Menampilkan daftar semua tombol pintasan yang tersedia.
+Apakah Anda sedang mengerjakan proyek tertentu (misalnya aplikasi Android/iOS, Web, atau CLI) atau membutuhkan bantuan untuk proses build dan rilis aplikasi?
+
+
+
+=======================
+PERSIAPAN ENVIRONMENT
+=======================
+
+Pastikan Flutter dan Dart sudah terinstal.
+
+flutter --version
+dart --version
+
+flutter doctor -v
+
+
+
+Membuat folder project
+======================
+
+mkdir project-root
+cd project-root
+
+mkdir apps
+mkdir packages
+
+- Buat Flutter Application:
+
+cd apps
+
+flutter create \
+  --org com.example \
+  --platforms android,ios,web,windows,linux,macos \
+  my_app
+
+Kembali ke root:
+cd ..
+
+- Buat Flutter Package:
+
+cd packages
+
+flutter create \
+  --template=package \
+  app_ui
+
+
+Membuat struktur Clean Architecture
+===================================
+Masuk ke folder aplikasi:
+
+cd apps/my_app
+
+Buat direktori utama:
+
+mkdir -p lib/app/{router,theme,providers}
+mkdir -p lib/core/{constants,errors,extensions,network,storage,types,utils}
+mkdir -p lib/features
+mkdir -p lib/shared/{providers,utils}
+
+
+Untuk contoh, kita akan membuat satu fitur auth:
+
+mkdir -p lib/features/auth/domain/{entities,repositories,usecases}
+mkdir -p lib/features/auth/data/{datasources,models,repositories}
+mkdir -p lib/features/auth/presentation/{pages,providers,widgets}
+
+Buat juga fitur home sebagai contoh fitur kedua:
+
+mkdir -p lib/features/home/domain/{entities,repositories,usecases}
+mkdir -p lib/features/home/data/{datasources,models,repositories}
+mkdir -p lib/features/home/presentation/{pages,providers,widgets}
+
+
+
+Menyiapkan package reusable UI
+==============================
+
+Sekarang masuk ke package: cd ../../packages/app_ui
+
+Hapus file contoh bawaan Flutter Package yang tidak diperlukan:
+rm -f lib/app_ui.dart
+rm -rf lib/src
+
+
+Buat struktur package:
+
+mkdir -p lib/src/theme/{colors,typography,spacing}
+mkdir -p lib/src/widgets/{buttons,inputs,dialogs,cards,loaders,tables,layouts}
+mkdir -p lib/src/components/{empty_state,error_state,loading_state}
+mkdir -p lib/src/extensions
+
+Struktur package:
+app_ui/
+├── lib/
+│   ├── app_ui.dart
+│   └── src/
+│       ├── theme/
+│       │   ├── colors/
+│       │   ├── typography/
+│       │   ├── spacing/
+│       │   └── app_ui_theme.dart
+│       │
+│       ├── widgets/
+│       │   ├── buttons/
+│       │   ├── inputs/
+│       │   ├── dialogs/
+│       │   ├── cards/
+│       │   ├── loaders/
+│       │   ├── tables/
+│       │   └── layouts/
+│       │
+│       ├── components/
+│       │   ├── empty_state/
+│       │   ├── error_state/
+│       │   └── loading_state/
+│       │
+│       └── extensions/
+│
+├── test/
+└── pubspec.yaml
+
+
+Prinsip package ini:
+- Tidak boleh mengakses API.
+- Tidak boleh memiliki business logic.
+- Tidak boleh bergantung pada Riverpod.
+- Tidak boleh bergantung pada GoRouter.
+- Sebaiknya hanya bergantung pada Flutter SDK dan package UI pendukung jika benar-benar diperlukan.
+Dengan demikian, app_ui tetap independen dari aplikasi utama.
+
+
+Konfigurasi dependency
+======================
+Sekarang kita pasang dependency.
+
+Kembali ke root project:
+
+Masuk ke aplikasi: cd apps/my_app
+
+Tambahkan dependency:
+flutter pub add flutter_riverpod
+flutter pub add riverpod_annotation
+flutter pub add go_router
+flutter pub add dio
+flutter pub add freezed_annotation
+flutter pub add json_annotation
+
+Tambahkan dependency development:
+flutter pub add --dev build_runner
+flutter pub add --dev riverpod_generator
+flutter pub add --dev freezed
+flutter pub add --dev json_serializable
+flutter pub add --dev flutter_lints
+
+
+==============================
+Menghubungkan package app_ui
+==============================
+Masih di folder apps/my_app: flutter pub add app_ui --path ../../packages/app_ui
+
+Ini akan mendaftarkan package lokal ke dalam pubspec.yaml.
+Contoh hasil konfigurasi:
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  flutter_riverpod:
+  riverpod_annotation:
+  go_router:
+  dio:
+  freezed_annotation:
+  json_annotation:
+
+  app_ui:
+    path: ../../packages/app_ui
+
+ Versi dependency akan dikelola oleh Pub sesuai versi kompatibel yang tersedia.
+
+
+Konfigurasi package app_ui
+==========================
+Masuk ke package: cd ../../packages/app_ui
+
+Buka pubspec.yaml dan pastikan minimal seperti ini:
+
+name: app_ui
+description: Reusable Flutter UI components.
+
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+Sesuaikan batas SDK dengan Dart SDK yang terpasang.
+
+Lalu jalankan: flutter pub get
+
+
+
+===============================
+Membuat reusable widget pertama
+===============================
+Kita akan membuat AppButton sebagai contoh widget yang dapat digunakan oleh seluruh fitur.
+
+Buat file:
+
+packages/app_ui/lib/src/widgets/buttons/app_button.dart
+
+import 'package:flutter/material.dart';
+
+class AppButton extends StatelessWidget {
+  const AppButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.isLoading = false,
+    this.isExpanded = true,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  final bool isExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = ElevatedButton(
+      onPressed: isLoading ? null : onPressed,
+      child: isLoading
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+              ),
+            )
+          : Text(label),
+    );
+
+    if (!isExpanded) return button;
+
+    return SizedBox(
+      width: double.infinity,
+      child: button,
+    );
+  }
+}
+
+Selanjutnya buat file public export:
+
+packages/app_ui/lib/app_ui.dart
+
+library app_ui;
+
+export 'src/widgets/buttons/app_button.dart';
+
+Dengan cara ini, aplikasi utama cukup mengimpor: import 'package:app_ui/app_ui.dart';
+
+
+Konfigurasi Theme
+==================
+
+Kita juga perlu membuat sistem Theme agar seluruh widget memiliki konsistensi desain.
+
+Buat:
+
+packages/app_ui/lib/src/theme/app_ui_theme.dart
+
+import 'package:flutter/material.dart';
+
+class AppUITheme {
+  AppUITheme._();
+
+  static ThemeData light() {
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+Dengan demikian, package UI memiliki dua tanggung jawab:
+1. Menyediakan reusable widgets.
+2. Menyediakan design system seperti warna, typography, spacing, dan theme.
+
+
+Konfigurasi aplikasi utama
+==========================
+
+Sekarang kita konfigurasi aplikasi utama.
+
+Masuk ke: cd ../../apps/my_app
+
+- Buat file lib/app/app.dart:
+
+import 'package:flutter/material.dart';
+import 'package:app_ui/app_ui.dart';
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'My Application',
+      debugShowCheckedModeBanner: false,
+      theme: AppUITheme.light(),
+      home: const Scaffold(
+        body: Center(
+          child: Text('Hello Flutter'),
+        ),
+      ),
+    );
+  }
+}
+
+- Buat lib/main.dart:
+
+import 'package:flutter/material.dart';
+import 'app/app.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  runApp(
+    const MyApp(),
+  );
+}
+
+
+
+======================
+Struktur akhir project
+======================
+
+project-root/
+│
+├── apps/
+│   └── my_app/
+│       ├── android/
+│       ├── ios/
+│       ├── web/
+│       ├── windows/
+│       ├── linux/
+│       ├── macos/
+│       │
+│       ├── lib/
+│       │   ├── main.dart
+│       │   │
+│       │   ├── app/
+│       │   │   ├── app.dart
+│       │   │   ├── router/
+│       │   │   │   └── app_router.dart
+│       │   │   ├── theme/
+│       │   │   └── providers/
+│       │   │
+│       │   ├── core/
+│       │   │   ├── constants/
+│       │   │   ├── errors/
+│       │   │   ├── extensions/
+│       │   │   ├── network/
+│       │   │   ├── storage/
+│       │   │   ├── types/
+│       │   │   └── utils/
+│       │   │
+│       │   ├── features/
+│       │   │   ├── auth/
+│       │   │   │   ├── domain/
+│       │   │   │   ├── data/
+│       │   │   │   └── presentation/
+│       │   │   │
+│       │   │   └── home/
+│       │   │       ├── domain/
+│       │   │       ├── data/
+│       │   │       └── presentation/
+│       │   │
+│       │   └── shared/
+│       │       ├── providers/
+│       │       └── utils/
+│       │
+│       ├── test/
+│       └── pubspec.yaml
+│
+├── packages/
+│   └── app_ui/
+│       ├── lib/
+│       │   ├── app_ui.dart
+│       │   └── src/
+│       │       ├── theme/
+│       │       ├── widgets/
+│       │       ├── components/
+│       │       └── extensions/
+│       │
+│       ├── test/
+│       └── pubspec.yaml
+│
+├── melos.yaml
+└── README.md
+
+
+
+
+
+
+
+
+
+
+
+
+
+=======================
+CLEAN ARCHITECTURE
+=======================
+Saya merekomendasikan menggunakan pendekatan Feature-First + Clean Architecture dengan struktur Flutter Workspace yang terdiri dari:
+1. Project (apps/): aplikasi utama Flutter yang berisi fitur, business logic, navigasi, dan integrasi API.
+2. Package (packages/): package Flutter khusus untuk reusable widgets dan komponen UI yang dapat digunakan kembali oleh project utama maupun aplikasi Flutter lainnya di masa mendatang.
+
+======================
+Struktur folder utama
+======================
+
+project-root/
+│
+├── apps/
+│   └── my_app/                       # Flutter application
+│       ├── android/
+│       ├── ios/
+│       ├── web/
+│       ├── windows/
+│       ├── linux/
+│       ├── macos/
+│       │
+│       ├── lib/
+│       │   ├── main.dart
+│       │   │
+│       │   ├── app/
+│       │   │   ├── app.dart
+│       │   │   ├── router/
+│       │   │   │   ├── app_router.dart
+│       │   │   │   └── route_names.dart
+│       │   │   ├── theme/
+│       │   │   │   ├── app_theme.dart
+│       │   │   │   ├── app_colors.dart
+│       │   │   │   └── app_typography.dart
+│       │   │   └── providers/
+│       │   │       └── app_providers.dart
+│       │   │
+│       │   ├── core/
+│       │   │   ├── constants/
+│       │   │   ├── errors/
+│       │   │   ├── extensions/
+│       │   │   ├── network/
+│       │   │   ├── storage/
+│       │   │   ├── utils/
+│       │   │   └── types/
+│       │   │
+│       │   ├── features/
+│       │   │   ├── auth/
+│       │   │   │   ├── domain/
+│       │   │   │   │   ├── entities/
+│       │   │   │   │   ├── repositories/
+│       │   │   │   │   └── usecases/
+│       │   │   │   │
+│       │   │   │   ├── data/
+│       │   │   │   │   ├── datasources/
+│       │   │   │   │   ├── models/
+│       │   │   │   │   └── repositories/
+│       │   │   │   │
+│       │   │   │   └── presentation/
+│       │   │   │       ├── providers/
+│       │   │   │       ├── pages/
+│       │   │   │       └── widgets/
+│       │   │   │
+│       │   │   ├── home/
+│       │   │   │   ├── domain/
+│       │   │   │   ├── data/
+│       │   │   │   └── presentation/
+│       │   │   │
+│       │   │   └── profile/
+│       │   │       ├── domain/
+│       │   │       ├── data/
+│       │   │       └── presentation/
+│       │   │
+│       │   └── shared/
+│       │       ├── providers/
+│       │       └── utils/
+│       │
+│       ├── test/
+│       ├── integration_test/
+│       ├── pubspec.yaml
+│       └── analysis_options.yaml
+│
+├── packages/
+│   └── app_ui/
+│       ├── lib/
+│       │   ├── app_ui.dart
+│       │   │
+│       │   └── src/
+│       │       ├── theme/
+│       │       │   ├── colors/
+│       │       │   ├── typography/
+│       │       │   ├── spacing/
+│       │       │   └── app_ui_theme.dart
+│       │       │
+│       │       ├── widgets/
+│       │       │   ├── buttons/
+│       │       │   ├── inputs/
+│       │       │   ├── dialogs/
+│       │       │   ├── cards/
+│       │       │   ├── loaders/
+│       │       │   ├── tables/
+│       │       │   └── layouts/
+│       │       │
+│       │       ├── components/
+│       │       │   ├── empty_state/
+│       │       │   ├── error_state/
+│       │       │   └── loading_state/
+│       │       │
+│       │       └── extensions/
+│       │
+│       ├── test/
+│       ├── pubspec.yaml
+│       └── analysis_options.yaml
+│
+├── melos.yaml                       # Optional workspace management
+├── analysis_options.yaml
+└── README.md
+
+
+============================
+Project utama (apps/my_app)
+============================
+Project utama bertanggung jawab terhadap keseluruhan aplikasi.
+
+- app/
+Berisi konfigurasi aplikasi secara global.
+
+Folder	    Tanggung jawab
+
+router/	    Konfigurasi GoRouter
+theme/	    Theme aplikasi
+providers/	Global Riverpod providers
+
+Contohnya, konfigurasi GoRouter, ThemeData, dan konfigurasi aplikasi.
+
+- core/
+Berisi infrastruktur dan utilitas yang digunakan lintas fitur.
+
+Folder	      Tanggung jawab
+
+constants/	  Konstanta aplikasi
+errors/	      Exception dan Failure
+extensions/	  Extension Dart
+network/	    Dio dan HTTP client
+storage/	    Secure Storage dan Local Storage
+utils/	      Helper umum
+types/	      Result, Either, dan tipe umum
+
+Catatan: Jangan memasukkan business logic fitur ke dalam core. Business logic harus tetap berada di dalam fitur masing-masing.
+
+Features
+========
+
+Saya menyarankan menggunakan pendekatan Feature-First.
+
+Setiap fitur mempunyai tiga lapisan utama:
+
+1. Domain
+Berisi business logic dan aturan bisnis aplikasi.
+
+domain/
+├── entities/
+│   └── user.dart
+│
+├── repositories/
+│   └── auth_repository.dart
+│
+└── usecases/
+    ├── login_usecase.dart
+    ├── logout_usecase.dart
+    └── get_current_user_usecase.dart
+
+Tanggung jawab:
+- Entities: representasi objek bisnis.
+- Repositories: kontrak untuk mengakses data.
+- Usecases: proses bisnis aplikasi.
+Domain tidak boleh bergantung pada Flutter, Dio, maupun Riverpod.
+
+2. Data
+Berisi implementasi pengambilan dan penyimpanan data.
+
+data/
+├── datasources/
+│   ├── auth_remote_datasource.dart
+│   └── auth_local_datasource.dart
+│
+├── models/
+│   └── user_model.dart
+│
+└── repositories/
+    └── auth_repository_impl.dart
+
+Tanggung jawab:
+- Datasources: komunikasi dengan API atau local storage.
+- Models: serialisasi dan deserialisasi JSON.
+- Repositories: implementasi kontrak repository dari domain.
+
+3. Presentation
+Berisi tampilan dan pengelolaan state.
+
+presentation/
+├── providers/
+│   ├── auth_provider.dart
+│   └── login_provider.dart
+│
+├── pages/
+│   ├── login_page.dart
+│   └── register_page.dart
+│
+└── widgets/
+    ├── login_form.dart
+    └── password_field.dart
+
+Tanggung jawab:
+- Pages: halaman aplikasi.
+- Providers: pengelolaan state menggunakan Riverpod Generator.
+- Widgets: komponen UI yang hanya relevan dengan fitur tersebut.
+
+
+
+=============================================
+Package reusable widgets (packages/app_ui)
+=============================================
+Bagian ini penting untuk menjaga agar komponen UI tidak tercampur dengan business logic aplikasi.
+
+Saya menyarankan nama package app_ui.
+
+Package ini bukan tempat untuk menyimpan semua widget yang ada di aplikasi. Hanya widget yang memang berpotensi digunakan kembali.
+
+Contohnya:
+Folder	        Contoh widget
+buttons/	      AppButton, IconButton
+inputs/	        AppTextField, AppDropdown
+dialogs/	      ConfirmDialog, AlertDialog
+cards/	        AppCard
+loaders/	      AppLoading
+tables/	        AppDataTable
+layouts/	      ResponsiveLayout
+components/	    EmptyState, ErrorState
+
+Contoh implementasi package
+packages/app_ui/lib/src/widgets/buttons/app_button.dart
+import 'package:flutter/material.dart';
+
+class AppButton extends StatelessWidget {
+  const AppButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.isLoading = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton(
+      onPressed: isLoading ? null : onPressed,
+      child: isLoading
+          ? const CircularProgressIndicator()
+          : Text(label),
+    );
+  }
+}
+
+Export widget
+=============
+packages/app_ui/lib/app_ui.dart
+
+library app_ui;
+
+export 'src/widgets/buttons/app_button.dart';
+export 'src/widgets/inputs/app_text_field.dart';
+export 'src/widgets/cards/app_card.dart';
+export 'src/components/empty_state/empty_state.dart';
+export 'src/theme/app_ui_theme.dart';
+
+Dengan begitu, project utama cukup melakukan:
+
+import 'package:app_ui/app_ui.dart';
+
+AppButton(
+  label: 'Login',
+  onPressed: () {},
+);
+
+
+
+
+========================
+Konfigurasi pubspec.yaml
+========================
+
+Pada apps/my_app/pubspec.yaml:
+=============================
+
+name: my_app
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.6.1
+  riverpod_annotation: ^2.6.1
+
+  # Navigation
+  go_router: ^16.0.0
+
+  # Serialization
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.9.0
+
+  # Network
+  dio: ^5.8.0
+
+  # Local Package
+  app_ui:
+    path: ../../packages/app_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  build_runner: ^2.5.0
+  riverpod_generator: ^2.6.0
+  freezed: ^3.1.0
+  json_serializable: ^6.9.0
+
+Pada packages/app_ui/pubspec.yaml:
+=================================
+name: app_ui
+
+description: Reusable UI components for Flutter applications.
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+
+=============================
+Aturan dependency antar-layer
+=============================
+Ini bagian yang sangat penting dalam Clean Architecture.
+Arah dependency yang saya rekomendasikan:
+
+Presentation
+     |
+     v
+   Domain
+     ^
+     |
+    Data
+
+Penjelasan:
+- Presentation bergantung pada Domain.
+- Data mengimplementasikan kontrak dari Domain.
+- Domain tidak bergantung pada Data maupun Presentation.
+- App UI merupakan package independen yang digunakan oleh Presentation.
+Secara keseluruhan:
+
+              apps/my_app
+                   |
+          +--------+--------+
+          |                 |
+       Features           Core
+          |
+    Presentation
+          |
+       Domain
+          ^
+          |
+         Data
+          |
+     External API
+
+
+       packages/app_ui
+              ^
+              |
+        Presentation
+
+
+==========================================
+Aturan penting agar project tetap scalable
+==========================================
+Saya merekomendasikan beberapa aturan berikut.
+
+Aturan	                          Penjelasan
+======                            ===========
+Feature isolation	                Setiap fitur memiliki domain, data, dan presentation sendiri
+No business logic in UI package	  Package UI hanya berisi komponen presentasi
+Domain independent	              Domain tidak mengenal Flutter, Dio, atau Riverpod (khusus kode dart)
+Reusable widgets	                Widget yang digunakan lintas fitur masuk app_ui
+Feature-specific widgets	        Widget khusus fitur tetap berada di dalam fitur
+Dependency injection	            Gunakan Riverpod untuk menghubungkan dependency
+Explicit exports	                Gunakan app_ui.dart sebagai public API package
+
+Contoh membedakan widget:
+- AppTextField: masuk app_ui, karena reusable.
+- LoginForm: masuk features/auth/presentation/widgets, karena khusus autentikasi.
+- UserProfileCard: jika hanya digunakan fitur profile, tetap di fitur profile.
+- AppButton: masuk app_ui.
+
+
+
+=====================
+Rekomendasi teknologi
+=====================
+Berdasarkan pendekatan arsitektur ini, berikut stack yang saya rekomendasikan:
+
+Kebutuhan	              Package
+---------               -------
+State Management	      Riverpod
+Code Generation	        riverpod_generator
+Immutable Model	        Freezed
+Navigation	            GoRouter
+HTTP Client	            Dio
+Local Storage	Flutter   Secure Storage
+Workspace	              Melos
+Linting	                flutter_lints
+
+Satu hal yang perlu diperhatikan: Melos bersifat opsional. Namun, ketika project berkembang dan memiliki beberapa package lokal, Melos akan membantu menjalankan perintah seperti bootstrap, test, dan analyze secara bersamaan.
+
+Dokumentasi:
+- Melos
+- Flutter Package Development
+- Riverpod
+- GoRouter
+Kesimpulan: Saya menyarankan memulai dengan dua direktori utama, apps/my_app dan packages/app_ui. Jangan membuat terlalu banyak package di awal. Pisahkan berdasarkan tanggung jawab dan kebutuhan nyata.
+
+Dengan struktur ini, nantinya kamu bisa menambahkan aplikasi Flutter kedua atau package lain tanpa harus merombak arsitektur utama.

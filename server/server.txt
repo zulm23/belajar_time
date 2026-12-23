@@ -1,0 +1,361 @@
+========================
+DEBIAN PROXMOX
+========================
+Untuk menginstal Debian di Proxmox VE sebagai Virtual Machine (VM), unggah terlebih dahulu file ISO Debian ke storage Proxmox, lalu buat VM baru melalui tombol Create VM di pojok kanan atas dashboard.
+
+
+1. Siapkan & Upload File ISO Debian
+
+1. Unduh file ISO Debian terbaru (versi netinst atau DVD) dari situs resmi Debian.
+2. Buka Web UI Proxmox (https://<IP-PROXMOX>:8006) dan login.
+3. Di panel kiri, buka nama node kamu (misalnya pve) > pilih storage local.
+4. Klik menu ISO Images > klik Upload (atau pilih Download from URL untuk langsung menyalin link ISO dari situs Debian tanpa perlu mengunduh ke PC terlebih dahulu).
+
+2. Buat Virtual Machine (VM) Baru
+
+Klik tombol biru Create VM di pojok kanan atas, lalu isi setiap tab berikut:
+• Tab General:
+	• Node: Pilih node Proxmox kamu.
+	• VM ID: Biarkan default (misalnya 100).
+	• Name: Beri nama VM (contoh: debian-server). Klik Next.
+• Tab OS:
+	• Storage: Pilih local.
+	• ISO image: Pilih file .iso Debian yang sudah diunggah.
+	• Type / Version: Pastikan terdeteksi sebagai Linux dan 6.x - 2.6 Kernel. Klik Next.
+• Tab System:
+	• Biarkan pengaturan default (Graphic card: Default, Machine: i440fx, BIOS: SeaBIOS).
+	• (Opsional) Centang Qemu Agent agar Proxmox bisa membaca IP dan mematikan VM dengan mulus nantinya. Klik Next.
+• Tab Disks:
+	• Storage: Pilih local-lvm (atau storage penyimpanan VM milikmu).
+	• Disk size (GiB): Tentukan kapasitas hard disk (misalnya 20 atau 32 GB). Klik Next.
+• Tab CPU:
+	• Cores: Tentukan jumlah core CPU (minimal 1 atau 2 core). Klik Next.
+• Tab Memory:
+	• Memory (MiB): Isi kapasitas RAM (contoh: 1024 untuk 1 GB jika tanpa GUI, atau 2048 untuk 2 GB jika pakai desktop). Klik Next.
+• Tab Network:
+	• Bridge: Pastikan terpilih vmbr0 agar VM mendapatkan koneksi jaringan dan internet dari Proxmox. Klik Next.
+• Tab Confirm:
+	• Periksa ringkasan pengaturan, lalu klik Finish.
+
+3. Jalankan Proses Instalasi Debian
+
+1. Klik VM yang baru muncul di daftar panel kiri (100 (debian-server)).
+2. Klik menu Console di panel tengah, lalu klik tombol Start di pojok kanan atas.
+3. Layar installer Debian akan muncul di console:
+	• Pilih Install (mode teks, lebih cepat) atau Graphical install.
+	• Ikuti panduan di layar: pilih bahasa, lokasi, tata letak keyboard, nama hostname, password root, serta buat satu user baru.
+	• Pada bagian partisi disk (Partition disks), pilih Guided - use entire disk > pilih disk virtual (sda / vda) > All files in one partition > Finish partitioning and write changes to disk > pilih Yes.
+	• Pada bagian Software selection, jika hanya untuk server berbasis terminal, cukup centang SSH server dan standard system utilities (hapus centang Debian desktop environment agar ringan).
+	• Pilih Yes saat diminta memasang GRUB boot loader pada /dev/sda (atau /dev/vda).
+4. Setelah instalasi selesai dan muncul layar Installation complete, pilih Continue untuk me-reboot VM dan masuk ke sistem Debian.
+
+
+jika sudah selesai setup jaringan (linux.txt) dan jika sudah terhubung update linux
+
+1. Update Sistem & Instal Paket Dasar
+----------------------------------------
+apt update && apt upgrade -y
+apt install sudo curl wget git htop net-tools -y
+
+2. Instal QEMU Guest Agent (Wajib untuk VM Proxmox)
+--------------------------------------------------
+apt install qemu-guest-agent -y
+systemctl enable --now qemu-guest-agent
+
+(Pastikan opsi QEMU Guest Agent juga sudah berstatus Enabled di menu VM > Options pada Web UI Proxmox).
+
+3. Berikan Hak sudo ke User Biasa & Amankan SSH
+------------------------------------------------
+1. Jangan menjalankan operasional server sehari-hari menggunakan user root secara langsung.
+2. Jika sebelumnya kamu sempat mengaktifkan PermitRootLogin yes di /etc/ssh/sshd_config, sebaiknya kembalikan ke no setelah user biasa sudah punya akses sudo dan berhasil login via SSH.
+
+4. Pasang Firewall Dasar (UFW)
+---------------------------------------
+Tutup semua port masuk kecuali port yang benar-benar kamu butuhkan (seperti SSH):
+apt install ufw -y
+ufw allow OpenSSH
+ufw enable
+
+(Ketik y saat diminta konfirmasi. Jangan lupa buka port lain nantinya saat menginstal layanan baru, misalnya ufw allow 80 dan 443 untuk web).
+
+
+5. Atur Zona Waktu (Timezone)
+-------------------------------------------
+Sesuaikan jam server dengan lokasi kamu (WIB / Asia/Jakarta) agar jadwal backup, cronjob, dan log error tidak selisih waktu:
+
+timedatectl set-timezone Asia/Jakarta
+
+Cek hasilnya dengan perintah date.
+
+6. Pasang Perlindungan Brute-Force (Fail2Ban) — Opsional
+---------------------------------------------------------
+Jika server ini nantinya akan diekspos ke internet publik, fail2ban akan otomatis memblokir IP yang mencoba menebak password SSH berkali-kali:
+
+apt install fail2ban -y
+systemctl enable --now fail2ban
+
+7. instal docker
+----------------------------------
+Jalankan perintah ini untuk memastikan tidak ada paket Docker versi lama bawaan distro yang bentrok:
+
+for pkg in docker.io docker-doc docker-compose podman-docker containerd runc; do sudo apt-get remove $pkg; done
+
+Hapus File Repositori yang Salah
+Bersihkan konfigurasi repositori sebelumnya supaya tidak menimbulkan error saat apt update:
+
+sudo rm -f /etc/apt/sources.list.d/docker.list /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc
+
+
+Tambahkan Repositori Resmi Docker:
+1. Update sistem dan instal sertifikat pendukung:
+
+sudo apt-get update
+sudo apt-get install ca-certificates curl -y
+sudo install -m 0755 -d /etc/apt/keyrings
+
+2. Unduh kunci GPG resmi Docker:
+
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+
+3. Daftarkan repositori Docker ke sistem APT
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+
+
+Instal Docker Engine & Docker Compose
+---------------------------------------------
+Perbarui daftar paket dan instal Docker beserta plugin Compose:bash
+
+sudo apt-get update
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin -y
+
+
+4. Agar Bisa Menjalankan Docker Tanpa sudo (Wajib untuk Kenyamanan)
+Secara bawaan, perintah docker hanya bisa dijalankan oleh root. Masukkan user adminserver ke dalam grup docker:
+1. Tambahkan user ke grup docker:
+
+sudo usermod -aG docker $USER
+
+2. Terapkan perubahan grup (logout lalu login SSH ulang, atau jalankan perintah sementara ini):
+newgrp docker
+
+
+5. Verifikasi Instalasi
+
+Pastikan Docker dan Docker Compose sudah berjalan normal tanpa sudo:
+bash
+docker --version
+docker compose version
+docker run hello-world
+
+Jika muncul pesan "Hello from Docker!", instalasi berhasil 100%.
+
+
+
+=====================================================
+Hardening Server Linux untuk Keamanan
+https://satupintudigital.co.id/blog/panduan-hardening-server-linux-bisnis
+=====================================================
+Setup keamanan server Linux Debian harus mengikuti prinsip "minimalkan eksposur, pertahankan jalur akses yang diperlukan". Berikut adalah urutan operasi yang disarankan, di mana langkah 1-3 harus diselesaikan terlebih dahulu untuk mencegah kehilangan kendali.
+
+Langkah 1. Perbarui Sistem dan Aktifkan Pembaruan Otomatis
+---------------------------------------------------------------------
+Celah keamanan adalah titik masuk utama serangan, hal pertama setelah instalasi adalah menambal celah yang diketahui.
+
+sudo apt update && sudo apt upgrade -y
+sudo apt install unattended-upgrades -y
+sudo dpkg-reconfigure unattended-upgrades  # Pilih Yes untuk mengaktifkan pembaruan keamanan otomatis
+
+Sumber pembaruan resmi Debian menyediakan pembaruan keamanan, pembaruan otomatis dapat secara signifikan mempersempit jendela paparan
+
+
+
+Langkah 2. Buat Pengguna Biasa dan Nonaktifkan Login Root
+--------------------------------------------------------
+Login langsung sebagai root memiliki risiko tinggi, kesalahan operasi dapat menyebabkan kerusakan ireversibel.
+
+adduser deploy
+usermod -aG sudo deploy
+
+Kemudian edit /etc/ssh/sshd_config, atur PermitRootLogin no. Penting: Sebelum memulai ulang SSH, pastikan Anda dapat login dengan pengguna baru melalui terminal lain, jika tidak, Anda akan terkunci di luar
+
+
+
+Langkah 3: Menerapkan Kunci Kriptografi dan Mengunci Akses Root SSH
+------------------------------------------------------------------------
+Metode otentikasi kata sandi biasa rentan terhadap upaya tebakan otomatis (dictionary attack).
+Praktik terbaik industri mewajibkan penggunaan kunci publik kriptografi modern (seperti Ed25519 atau RSA minimal 4096-bit) serta menonaktifkan login langsung menggunakan akun superuser root.
+
+- Buat pasangan kunci di komputer pengelola:
+ssh-keygen -t ed25519 -C "admin@perusahaan.co.id"
+
+Pasang kunci publik pada server:
+- linux
+ssh-copy-id namauser@IP_SERVER
+ssh-copy-id -i ~/.ssh/id_ed25519.pub sysadmin@IP_SERVER
+
+- Windows
+type id_ed25519.pub | ssh adminserver@192.168.46.122 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+
+
+- Konfigurasikan berkas /etc/ssh/sshd_config:
+
+# === Autentikasi: hanya izinkan kunci, nonaktifkan kata sandi dan root ===
+
+# Nonaktifkan login langsung root, cegah brute force dan penyembunyian jejak
+PermitRootLogin no 
+
+# Hanya izinkan login kunci, hilangkan risiko brute force kata sandi
+PasswordAuthentication no
+
+# Nonaktifkan autentikasi interaktif keyboard, kurangi jalur serangan
+KbdInteractiveAuthentication no
+
+# Tolak akun dengan kata sandi kosong
+PermitEmptyPasswords no
+PubkeyAuthentication yes
+
+# === Kontrol akses: batasi hanya pengguna tertentu yang dapat login ===
+
+AllowUsers deploy
+
+# Atau gunakan grup: AllowGroups ssh-users
+
+# === Pembatasan percobaan dan timeout ===
+MaxAuthTries 3
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2
+
+# === Nonaktifkan forwarding yang tidak diperlukan, kurangi permukaan serangan ===
+X11Forwarding no
+AllowTcpForwarding no
+AllowAgentForwarding no
+PermitTunnel no
+
+# === Algoritma kriptografi (hanya algoritma kuat modern) ===
+KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com
+MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com
+
+# === Log ===
+LogLevel INFO
+
+
+# Opsional: sesuaikan port administrasi untuk mereduksi log acak
+Port 2222
+
+Langkah verifikasi (wajib)
+
+# 1. Cek sintaks konfigurasi (jika error jangan reload)
+sudo sshd -t
+
+# 2. Lihat konfigurasi efektif
+sudo sshd -T | grep -E 'permitrootlogin|passwordauthentication|pubkeyauthentication|maxauthtries'
+
+# 3. Reload service (bukan restart, jaga sesi yang ada)
+sudo systemctl reload ssh
+
+# 4. Verifikasi dengan terminal baru (jangan tutup sesi lama!)
+ssh deploy@IP_server
+ssh root@IP_server    # Harusnya ditolak
+
+
+
+Langkah 4. Konfigurasi Firewall (UFW)
+----------------------------------------------------
+Terapkan prinsip default deny:
+blokir semua koneksi masuk kecuali port layanan yang memang dibutuhkan.
+
+sudo apt install ufw -y
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+
+# Izinkan port SSH (sesuaikan jika port diganti)
+sudo ufw allow 22/tcp
+
+# Tambahkan port layanan lain jika perlu (contoh web server)
+# sudo ufw allow 80/tcp
+# sudo ufw allow 443/tcp
+
+sudo ufw enable
+sudo ufw status verbose
+
+Log (untuk troubleshooting dan audit):
+
+sudo ufw logging on
+sudo grep "UFW BLOCK" /var/log/ufw.log
+
+Dua Jebakan Penting
+1. Docker akan melewati UFW. Port kontainer yang dipublikasikan melalui Docker akan langsung menulis aturan iptables sendiri, tidak melalui rantai UFW. Anda mengira UFW telah memblokirnya, tetapi sebenarnya port tersebut terbuka ke publik. Jika Anda menggunakan Docker, Anda perlu mengelola port yang dipublikasikan secara terpisah, atau menggunakan solusi seperti ufw-docker.
+
+2. Cloud security group dan UFW adalah dua lapisan yang independen. Jika Anda menggunakan VPS cloud, security group penyedia cloud dan UFW di host adalah dua lapisan yang independen. Kedua lapisan harus membuka port secara bersamaan agar dapat terhubung; jika ada masalah, periksa keduanya.
+
+
+Langkah 5. Blokir Serangan Brute-Force dengan Fail2ban
+------------------------------------------------------------
+Fail2ban memantau log secara real-time dan memblokir IP yang gagal login berulang kali.
+
+sudo apt install fail2ban -y
+sudo cp /etc/fail2ban/jail.conf /etc/fail2ban/jail.local
+sudo nano /etc/fail2ban/jail.local
+
+Secara teknis, Fail2ban membaca konfigurasi secara berurutan dan menimpa pengaturan sebelumnya dengan urutan berikut:
+1. /etc/fail2ban/jail.conf (bawaan sistem)
+2. /etc/fail2ban/jail.d/*.conf
+3. /etc/fail2ban/jail.local
+4. /etc/fail2ban/jail.d/*.local (prioritas paling akhir/tinggi)
+
+
+Pastikan bagian [sshd] aktif dan diatur sesuai kebutuhan:
+
+[DEFAULT]
+# Abaikan IP lokal dan tambahkan IP statis Anda jika ada (pisahkan dengan spasi)
+ignoreip = 127.0.0.1/8 ::1
+
+# Durasi blokir (1 jam)
+bantime = 10h
+
+# Rentang waktu penghitungan percobaan gagal (10 menit)
+findtime = 10m
+
+# Maksimal gagal login sebelum diblokir
+maxretry = 3
+
+# Gunakan UFW sebagai eksekutor pemblokiran
+banaction = ufw
+
+[sshd]
+enabled = true
+port = 2214
+backend = systemd
+mode = aggressive
+
+Aktifkan layanan:
+sudo systemctl enable --now fail2ban
+sudo fail2ban-client status sshd
+
+
+Langkah 6. Audit Layanan & Kernel Hardening Tambahan
+------------------------------------------------------------
+• Matikan layanan yang tidak dipakai:
+Cek port yang terbuka dan sedang listening di server:sudo ss -tulpn
+
+Hentikan layanan yang tidak relevan dengan sudo systemctl disable --now nama_layanan.
+
+• Perkuat parameter jaringan kernel (sysctl):
+Buat file /etc/sysctl.d/99-hardening.conf untuk mencegah IP spoofing dan mengabaikan ICMP redirect:ini
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+
+Terapkan dengan sudo sysctl --system.

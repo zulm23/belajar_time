@@ -1,0 +1,279 @@
+INSTRUCTIONS DASAR
+=====================
+
+1. FROM
+Wajib sebagai instruction pertama dan Menentukan base image
+
+FROM <image>[:tag] [AS <name>]
+
+contoh
+FROM ubuntu:20.04
+FROM python:3.9-slim
+FROM node:16-alpine AS builder
+
+
+2. RUN
+Menjalankan perintah selama build process
+
+RUN <command>                          # shell form
+RUN ["executable", "param1", "param2"] # exec form
+
+contoh
+RUN apt-get update && apt-get install -y curl
+RUN ["/bin/bash", "-c", "echo 'Hello World'"]
+RUN pip install -r requirements.txt
+
+
+3. CMD
+Menentukan default command saat container dijalankan
+Hanya satu CMD yang生效 (yang terakhir)
+
+CMD ["executable","param1","param2"] # exec form (recommended)
+CMD command param1 param2             # shell form
+CMD ["param1","param2"]               # sebagai parameter untuk ENTRYPOINT
+
+contoh
+CMD ["nginx", "-g", "daemon off;"]
+CMD ["python", "app.py"]
+CMD echo "Hello World"
+
+
+4. LABEL
+Menambahkan metadata ke image
+
+LABEL <key>=<value> <key>=<value> ...
+
+contoh
+LABEL version="1.0"
+LABEL description="Aplikasi web sederhana"
+LABEL maintainer="dev@example.com"
+LABEL com.example.version="1.0" com.example.release-date="2024"
+
+
+5. EXPOSE
+Mendokumentasikan port yang digunakan aplikasi
+
+EXPOSE <port> [<port>/<protocol>...]
+
+contoh
+EXPOSE 80
+EXPOSE 443
+EXPOSE 3000/tcp
+EXPOSE 8080/udp
+
+
+6. ENV
+Mengatur environment variables
+
+ENV <key> <value>
+ENV <key>=<value> ...
+
+contoh
+ENV NODE_ENV production
+ENV APP_HOME /app
+ENV PYTHONPATH=/app PATH=/usr/local/bin:$PATH
+
+
+7. ADD
+Menambahkan file/directory dari host atau URL
+
+ADD [--chown=<user>:<group>] <src>... <dest>
+
+contoh
+ADD . /app
+ADD requirements.txt /tmp/
+ADD https://example.com/file.tar.gz /tmp/
+ADD --chown=node:node . /home/node/app
+
+
+8. COPY
+Menyalin file/directory dari host (lebih disarankan daripada ADD untuk file lokal)
+
+COPY [--chown=<user>:<group>] <src>... <dest>
+
+contoh
+COPY . /app
+COPY package.json /app/
+COPY --chown=1000:1000 . /app
+COPY script.sh /usr/local/bin/
+
+
+9. ENTRYPOINT
+Menentukan executable yang akan dijalankan saat container start
+
+ENTRYPOINT ["executable", "param1", "param2"] # exec form
+ENTRYPOINT command param1 param2               # shell form
+
+contoh
+ENTRYPOINT ["/docker-entrypoint.sh"]
+ENTRYPOINT ["python"]
+# Jika ENTRYPOINT ["python"] dan CMD ["app.py"]
+# Maka command yang dijalankan: python app.py
+
+
+10. VOLUME
+Membuat mount point untuk volume eksternal
+
+VOLUME ["/path/to/dir"]
+VOLUME /var/log /var/db
+
+contoh
+VOLUME ["/data"]
+VOLUME /var/lib/mysql
+
+
+11. WORKDIR
+Mengatur working directory untuk RUN, CMD, ENTRYPOINT, COPY, ADD
+
+WORKDIR /path/to/workdir
+
+contoh
+WORKDIR /app
+RUN pwd  # Output: /app
+WORKDIR src
+RUN pwd  # Output: /app/src
+
+
+12. ARG
+Mendefinisikan variables yang bisa di-pass saat build time
+
+ARG <name>[=<default value>]
+
+contoh
+ARG VERSION=latest
+FROM ubuntu:$VERSION
+
+ARG USERNAME=appuser
+RUN useradd -m $USERNAME
+
+
+13. USER
+Mengatur user/group untuk RUN, CMD, ENTRYPOINT
+
+USER <user>[:<group>]
+USER <UID>[:<GID>]
+
+contoh
+USER node
+USER 1000:1000
+USER nobody
+
+14. ONBUILD
+Menambahkan trigger yang akan dieksekusi ketika image digunakan sebagai base
+
+ONBUILD <INSTRUCTION>
+
+contoh
+ONBUILD COPY . /app/src
+ONBUILD RUN make build
+
+
+15. HEALTHCHECK
+Mengecek kesehatan container
+
+HEALTHCHECK [OPTIONS] CMD command
+HEALTHCHECK NONE
+
+contoh
+HEALTHCHECK --interval=30s --timeout=3s \
+  CMD curl -f http://localhost/ || exit 1
+
+HEALTHCHECK --start-period=5m CMD /healthcheck.sh
+
+
+16. SHELL
+Mengganti default shell
+
+SHELL ["executable", "parameters"]
+
+contoh
+SHELL ["/bin/bash", "-c"]
+SHELL ["cmd", "/S", "/C"]
+
+
+17. STOPSIGNAL
+Mengatur system call signal untuk menghentikan container
+
+STOPSIGNAL signal
+
+contoh
+STOPSIGNAL SIGTERM
+STOPSIGNAL 9
+
+
+CONTOH DOCKERFILE LENGKAP
+=============================
+# Multi-stage build
+FROM node:16-alpine AS builder
+
+# ARG untuk build-time variables
+ARG NODE_ENV=production
+ENV NODE_ENV=$NODE_ENV
+
+# Set working directory
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+RUN npm ci --only=production
+
+# Copy source code
+COPY . .
+
+# Build aplikasi
+RUN npm run build
+
+# Production stage
+FROM nginx:alpine
+
+# Label metadata
+LABEL maintainer="team@example.com" \
+      version="1.0" \
+      description="Production web server"
+
+# Copy dari builder stage
+COPY --from=builder /app/build /usr/share/nginx/html
+
+# Expose port
+EXPOSE 80
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s \
+  CMD curl -f http://localhost/ || exit 1
+
+# Entrypoint
+ENTRYPOINT ["nginx", "-g", "daemon off;"]
+
+
+BEST PRACTICES KEY
+Urutan yang Disarankan:
+===============================
+# 1. FROM
+FROM base-image
+
+# 2. ARG (build-time variables)
+ARG BUILD_VERSION
+
+# 3. LABEL
+LABEL org.label-schema.version=$BUILD_VERSION
+
+# 4. ENV (runtime variables)
+ENV APP_ENV=production
+
+# 5. RUN (package installation)
+RUN apt-get update && apt-get install -y package
+
+# 6. COPY (source code)
+COPY . .
+
+# 7. WORKDIR
+WORKDIR /app
+
+# 8. USER (jika perlu non-root)
+USER appuser
+
+# 9. EXPOSE
+EXPOSE 8080
+
+# 10. CMD/ENTRYPOINT
+CMD ["python", "app.py"]

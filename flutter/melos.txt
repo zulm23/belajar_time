@@ -1,0 +1,124 @@
+======
+Melos
+https://pub.dev/packages/melos
+https://melos.invertase.dev/
+======
+
+Melos adalah tool manajemen workspace dan CLI (Command Line Interface) untuk mengelola proyek Dart dan Flutter, terutama yang menggunakan struktur monorepo atau memiliki banyak package internal. Dikembangkan oleh Invertase, Melos membangun di atas fitur Dart pub workspaces (dengan Melos 8+ menggunakan konfigurasi di pubspec.yaml utama dan membutuhkan Dart 3.9+) serta dipakai oleh proyek besar seperti FlutterFire dan Flame. Kamu bisa melihat dokumentasi resminya di dokumentasi Melos atau detail paketnya di halaman paket Melos di pub.dev.
+
+Fitur Utama Melos
+
+• Menjalankan perintah massal (bulk scripts): Menjalankan dart analyze, dart format, dart test, atau code generation di banyak package sekaligus dari root proyek.
+• Local linking antar-package: Menghubungkan package lokal di dalam workspace agar bisa saling pakai tanpa ribet mengatur path manual saat pengembangan.
+• Versioning & changelog otomatis: Mengatur versi package dan membuat changelog berdasarkan Conventional Commits.
+• Publikasi & integrasi CI/CD: Membantu proses publish ke pub.dev serta berjalan mulus di pipeline seperti GitHub Actions.
+
+Contoh Penggunaan Dasar
+
+• melos init: Menginisialisasi workspace Melos baru.
+• melos bootstrap: Menyiapkan dan menautkan dependensi antar-package di workspace.
+• melos run <nama_script>: Menjalankan script kustom yang sudah didefinisikan di konfigurasi.
+• melos test dan melos analyze: Menjalankan pengujian dan analisis kode di seluruh package dalam satu perintah
+
+Karena kita memiliki satu aplikasi dan satu package, sebenarnya dependency path sudah cukup.
+Namun, saya menyarankan menggunakan Melos jika nantinya workspace berkembang.
+
+Dari root project-root, buat melos.yaml:
+
+Struktur Direktori yang Disarankan
+
+my_workspace/
+├── pubspec.yaml          # root workspace
+├── apps/
+│   └── my_app/
+│       └── pubspec.yaml
+└── packages/
+    └── my_package/
+        └── pubspec.yaml
+
+
+
+pubspec.yaml # root workspace
+=========================
+name: my_workspace
+publish_to: none
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+workspace:
+  - apps/my_app
+  - packages/app_ui
+
+dev_dependencies:
+  melos: 8.10.2
+
+
+melos:
+  command:
+    bootstrap:
+      runPubGetInParallel: true
+      environment:
+        sdk: ">=3.9.0 <4.0.0"
+        flutter: ">=3.24.0"
+
+  scripts:
+    analyze:
+      description: "Jalankan static analysis"
+      exec: flutter analyze .
+
+    format:
+      description: "Format semua kode Dart"
+      exec: dart format . --line-length 100
+
+    format:check:
+      description: "Periksa format kode"
+      exec: dart format . --line-length 100 --output=none --set-exit-if-changed
+
+    test:
+      description: "Jalankan semua test"
+      exec:
+        command: flutter test
+        packageFilters:
+          dirExists: test
+
+    build:runner:
+      description: "Generate code"
+      exec:
+        command: dart run build_runner build --delete-conflicting-outputs
+        packageFilters:
+          dependsOn: build_runner
+
+    build:watch:
+      description: "Watch build_runner"
+      exec:
+        command: dart run build_runner watch --delete-conflicting-outputs
+        packageFilters:
+          dependsOn: build_runner
+
+    clean:
+      description: "Bersihkan build artifacts"
+      exec: flutter clean
+
+    outdated:
+      description: "Cek dependency outdated"
+      exec: flutter pub outdated
+
+
+Instal Melos: dart pub global activate melos
+
+Kemudian: melos bootstrap
+Melos akan membantu mengelola dependency antar-package dan menjalankan perintah workspace.
+
+
+- Menjalankan aplikasi
+Kembali ke root: cd ../..
+
+Jalankan dependency resolution:
+cd apps/my_app
+flutter pub get
+
+
+Periksa error: flutter analyze
+
+Jalankan aplikasi: flutter run

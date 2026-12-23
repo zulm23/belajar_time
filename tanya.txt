@@ -1,0 +1,158 @@
+saya mempunyai server menggunakan proxmox
+1 vm untuk git server (untuk penyimpanan termasuk penyimpanan docker image) dan 2 vm untuk tester dan prod (kedua lingkungannya harus sama persis)
+
+untuk menggunakan backend bun dan frontend menggunakan flutter (mobile app)
+
+workflownya:
+local (deplop)
+---------------
+    - memperbaiki atau update kode
+    - setelah OK, buat binary untuk backend (root/api/build) dan apk untuk frontend (root/frontend/mobile/build)
+    - setelah itu di push ke git server (termasuk kode, file binary dan apk)
+
+berikut file docker file:
+
+FROM oven/bun:1 AS build
+WORKDIR /app/api
+COPY api/package.json package.json
+COPY api/bun.lock bun.lock
+
+RUN bun install --production
+COPY api/ ./src
+ENV NODE_ENV=production
+
+# build application
+RUN bun build \
+	--compile \
+	--minify-whitespace \
+	--minify-syntax \
+	--outfile server \
+	api/src/bootstrap/main.ts
+
+FROM gcr.io/distroless/base
+WORKDIR /app
+COPY --from=build /app/server server
+ENV NODE_ENV=production
+CMD ["./server"]
+EXPOSE 3000
+
+tester
+----------------
+    - pull dari git server dengan versi terbaru
+    - lakukan test semua fitur
+
+prod
+----------------
+    - Jika semua test sudah aman
+    - pull dari git server dengan versi terbaru
+
+docker compose untuk test dan prod:
+services:
+  api:
+    image: mengambil image yang ada di git server
+    restart: unless-stopped
+    container_name: bun_api
+    env_file:
+      - ../../.env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx_server
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+    networks:
+      - backend
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: postgres_db
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    volumes:
+      # Path volume berubah sejak PostgreSQL 18+ (tanpa akhiran /data)
+      - postgres_data:/var/lib/postgresql
+      # Opsional: uncomment baris di bawah jika ada file .sql di folder infra/postgres
+      # - ../postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+volumes:
+  postgres_data:
+
+networks:
+  backend:
+    driver: bridge
+
+pertanyaannya: teknologi apa saja yang di butuhkan masing-masing dari ketiga vm tersebut
+
+
+structure foldernya sebagai berikut
+
+folder bun : root/api
+dockerfile : root/infra/docker/api.Dockerfile
+
+perbaiki dockerfile berikut 
+FROM oven/bun:1 AS build
+
+WORKDIR /app/api
+
+# Root workspace
+# COPY package.json bun.lock ./
+
+# Copy file dependency langsung dari folder api/
+# COPY api/package.json api/bun.lock* ./
+# Cache packages
+COPY ../../api/package.json package.json
+COPY ../../api/bun.lock bun.lock
+
+# (Catatan: Jika Anda ternyata tetap menyimpan package.json dan bun.lock di root folder untuk monorepo JS, ubah bagian COPY menjadi COPY package.json bun.lock ./ dan COPY api/package.json ./api/).
+
+# Install dependencies (gunakan --production jika tidak butuh devDependencies)
+RUN bun install --production
+
+# Copy seluruh source code backend
+COPY ../../api/ ./src
+
+ENV NODE_ENV=production
+
+# build application
+RUN bun build \
+	--compile \
+	--minify-whitespace \
+	--minify-syntax \
+	--outfile server \
+	src/bootstrap/main.ts
+
+FROM gcr.io/distroless/base
+
+WORKDIR /app
+
+COPY --from=build ../../app/api/server server
+
+ENV NODE_ENV=production
+
+CMD ["./server"]
+
+EXPOSE 3000

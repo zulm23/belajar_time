@@ -1,0 +1,80 @@
+============================================
+ELYSIA
+https://elysiajs.com/at-glance.html
+============================================
+
+Compile to binary
+--------------------
+We recommend running the build command before deploying to production as it could potentially reduce memory usage and file size significantly.
+
+We recommend compiling Elysia into a single binary using the command as follows:
+bun build \
+	--compile \
+	--minify-whitespace \
+	--minify-syntax \
+	--target bun \
+	--outfile server \
+	src/index.ts
+
+This will generate a portable binary server which we can run to start our server.
+Compiling server to binary usually significantly reduces memory usage by 2-3x compared to development environment.
+
+This command is a bit long, so let's break it down:
+
+--compile Compile TypeScript to binary
+--minify-whitespace Remove unnecessary whitespace
+--minify-syntax Minify JavaScript syntax to reduce file size
+--target bun Optimize the binary for Bun runtime
+--outfile server Output the binary as server
+src/index.ts The entry file of our server (codebase)
+
+To start our server, simply run the binary: ./server
+Once binary is compiled, you don't need Bun installed on the machine to run the server.
+
+
+Permission
+--------------
+Some Linux distributions might not be able to run the binary,
+we suggest enabling execute permissions on the binary if you're on Linux:
+
+chmod +x ./server
+./server
+
+
+Docker
+-------------
+On Docker, we recommend always compiling to a binary to reduce base image overhead.
+Here's an example image using the Distroless image with a binary.
+
+FROM oven/bun AS build
+
+WORKDIR /app
+
+# Cache packages installation
+COPY package.json package.json
+COPY bun.lock bun.lock
+
+RUN bun install
+
+COPY ./src ./src
+
+ENV NODE_ENV=production
+
+RUN bun build \
+	--compile \
+	--minify-whitespace \
+	--minify-syntax \
+	--outfile server \
+	src/index.ts
+
+FROM gcr.io/distroless/base
+
+WORKDIR /app
+
+COPY --from=build /app/server server
+
+ENV NODE_ENV=production
+
+CMD ["./server"]
+
+EXPOSE 3000

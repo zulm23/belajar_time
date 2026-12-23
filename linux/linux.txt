@@ -1,0 +1,127 @@
+ls (UNIX/Linux) atau dir (Windows):
+  Menampilkan daftar file dan folder di direktori saat ini.
+
+cd (Change Directory):
+  Mengubah direktori saat ini ke direktori lain.
+  Contoh: cd Documents akan memindahkan Anda ke direktori “Documents”.
+
+mkdir (Make Directory):
+  Membuat direktori baru.
+  Contoh: mkdir NewFolder akan membuat direktori baru dengan nama “NewFolder”.
+  mkdir -p lib/app/{router,theme,providers}
+  - Membuat satu direktori: mkdir direktori1
+  - Membuat beberapa direktori: mkdir direktori1 direktori2 direktori3
+  - Membuat direktori dengan izin khusus: mkdir -m 755 direktori4
+
+rm (UNIX/Linux) atau del (Windows):
+  Menghapus file.
+  Contoh: rm file.txt akan menghapus file bernama “file.txt”.
+
+cp (UNIX/Linux) atau copy (Windows):
+  Menyalin file dari satu lokasi ke lokasi lain.
+  Contoh: cp file.txt destination/ akan menyalin file “file.txt” ke direktori “destination”.
+
+mv (UNIX/Linux) atau move (Windows):
+  Memindahkan file dari satu lokasi ke lokasi lain.
+  Contoh: mv file.txt destination/ akan memindahkan file “file.txt” ke direktori “destination”.
+
+cat (UNIX/Linux) atau type (Windows):
+  Menampilkan isi teks dari sebuah file.
+  Contoh: cat file.txt akan menampilkan isi dari file “file.txt”.
+
+pwd (Print Working Directory):
+  Menampilkan direktori saat ini.
+
+echo:
+  Menampilkan teks ke layar atau menulis teks ke file.
+  Contoh: echo "Hello, world!" akan menampilkan teks “Hello, world!” di layar.
+
+clear (UNIX/Linux) atau cls (Windows):
+  Membersihkan tampilan CLI.
+
+
+=======================================================
+SSH
+=========
+Cek status layanan SSH: systemctl status ssh
+login ssh : ssh username@alamat-ip-server
+Jika pakai port kustom: ssh -p 2222 username@alamat-ip-server
+Cek konfigurasi port SSH (untuk memastikan port tidak diubah):
+  grep -i "^Port" /etc/ssh/sshd_config
+Cek Pembatasan User di Konfigurasi SSH:
+  grep -E "^(AllowUsers|DenyUsers|AllowGroups|DenyGroups)" /etc/ssh/sshd_config
+
+=======================================================
+
+
+=======================================================
+USER
+=========
+pindah user root : su -
+
+Uji perintah sebagai root
+ whoami
+
+ • Berhasil: Sistem akan meminta password adminserver dan menampilkan output root.
+ • Belum berhasil: Muncul pesan adminserver is not in the sudoers file.
+
+ganti password: passwd
+Menampilkan Semua User: cut -d: -f1 /etc/passwd
+Menampilkan Hanya User Biasa (Akun Manusia):
+  awk -F: '$3 >= 1000 && $3 < 65534 {print $1}' /etc/passwd
+Cek Status Password User (Aktif atau Terkunci):
+  passwd -S adminserver
+(Ganti adminserver dengan nama user yang ingin dicek).
+
+Membuat user baru: sudo adduser namauser
+Memberi hak akses sudo (admin): sudo usermod -aG sudo namauser
+Verifikasi dan uji coba: groups nama_user
+Logout lalu login kembali dengan nama_user (atau jalankan su - nama_user) supaya keanggotaan grup baru aktif.
+Tes akses admin :sudo -v
+Jika diminta password user dan tidak muncul pesan error, hak akses sudah aktif.
+Menghapus user (beserta folder home-nya): sudo deluser --remove-home namauser
+=======================================================
+
+=======================================================
+JARINGAN
+=========
+Login sebagai root di console VM Debian:
+  ip a
+
+cek ip yang kosong:
+
+
+Cek Nama Interface dan Konfigurasi IP Saat Ini:
+  cat /etc/network/interfaces
+
+Buka file konfigurasi jaringan dengan editor nano:
+  nano /etc/network/interfaces
+
+Simpan perubahan: tekan Ctrl + O, tekan Enter, lalu keluar dengan Ctrl + X
+
+Ubah bagian interface tersebut dari dhcp menjadi static, lalu sesuaikan dengan rentang jaringanmu:
+
+auto ens18
+iface ens18 inet static
+        address 192.168.1.100/24
+        gateway 192.168.1.1
+        dns-nameservers 8.8.8.8 1.1.1.1
+(Ganti ens18, 192.168.1.100/24, dan 192.168.1.1 sesuai nama interface dan IP jaringan lokalmu).
+
+Atur DNS (/etc/resolv.conf)
+  nano /etc/resolv.conf
+
+Isi atau ubah menjadi:
+nameserver 8.8.8.8
+nameserver 1.1.1.1
+
+Simpan (Ctrl + O, Enter) dan keluar (Ctrl + X)
+
+Jalankan perintah berikut agar IP baru langsung aktif: ifreload -a
+(Jika perintah ifreload tidak ditemukan, gunakan systemctl restart networking atau reboot).
+
+Pastikan IP static sudah terpasang dan internet berjalan
+ip a show ens18
+ping -c 4 google.com
+
+=======================================================

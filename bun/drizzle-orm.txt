@@ -1,0 +1,117 @@
+=============================================================
+Drizzle and PostgreSQL
+Menggunakan BUN PostgreSQL
+https://orm.drizzle.team/docs/get-started/bun-sql-new
+=============================================================
+
+Step 1 - Install required packages
+bun add drizzle-orm@rc
+bun add -D drizzle-kit@rc @types/bun
+
+
+Step 2 - Setup connection variables
+Create a .env file in the root of your project and add your database connection variable:
+
+DATABASE_URL=postgres://thariq_user:your_password@localhost:5432/thariq_db
+
+
+Step 3 - Connect Drizzle ORM to the database
+Create a index.ts file in the src directory and initialize the connection:
+
+import 'dotenv/config';
+import { drizzle } from 'drizzle-orm/bun-sql';
+
+const db = drizzle(process.env.DATABASE_URL!);
+
+
+Step 4 - Create a table
+
+import { integer, pgTable, varchar } from "drizzle-orm/pg-core";
+
+export const usersTable = pgTable("users", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: varchar({ length: 255 }).notNull(),
+  age: integer().notNull(),
+  email: varchar({ length: 255 }).notNull().unique(),
+});
+
+
+Step 5 - Setup Drizzle config file
+Drizzle config - a configuration file that is used by Drizzle Kit and contains all the information about your database connection, migration folder and schema files.
+
+Create a drizzle.config.ts file in the root of your project and add the following content:
+
+import 'dotenv/config';
+import { defineConfig } from 'drizzle-kit';
+
+export default defineConfig({
+  out: './drizzle',
+  schema: './src/db/schema',
+  dialect: 'postgresql',
+  dbCredentials: {
+    url: process.env.DATABASE_URL!,
+  },
+});
+
+
+Step 6 - Applying changes to the database
+You can directly apply changes to your database using the drizzle-kit push command. This is a convenient method for quickly testing new schema designs or modifications in a local development environment, allowing for rapid iterations without the need to manage migration files:
+
+
+npx drizzle-kit push
+
+Tips
+Alternatively, you can generate migrations using the drizzle-kit generate command and then apply them using the drizzle-kit migrate command:
+
+Generate migrations: npx drizzle-kit generate
+
+Apply migrations: npx drizzle-kit migrate
+
+
+==========================================
+DEFINISI RELASI DRIZZLE (QUERY API)
+==========================================
+
+reference
+============
+  cascade => jika induk dari relasi di hapus maka relasinya akan di hapus juga
+  restrict => jika induknya di hapus, akan melempar error jika ada tabel yang masih berelasi demgan induknya
+  no action => tidak ada action
+  set null => relasi di set null
+  set default => set default
+
+
+Apa Fungsi Bagian relations?
+
+export const employeesRelations = relations(employees, ({ many }) => ({
+  positions: many(employeesPositions),
+  ledSchools: many(schoolsBranch),
+}));
+
+
+• Bukan Foreign Key Database:
+    Relasi dan batasan (constraint) fisik di PostgreSQL sudah diatur oleh .references(() => ...) pada bagian definisi tabel (poin 2). Bagian relations tidak menghasilkan migrasi SQL apa pun.
+• Khusus Relational Query API (db.query):
+    Bagian ini hanya dipakai jika Anda ingin melakukan query bersarang otomatis (seperti Prisma include),
+    misalnya db.query.employees.findMany({ with: { positions: true } }).
+• Tetap Bisa Join Tanpa relations:
+    Jika Anda terbiasa memakai query builder bergaya SQL biasa (db.select().from(...).leftJoin(...)), Anda sama sekali tidak membutuhkan blok relations.
+
+Perbandingan Singkat: Dengan vs. Tanpa relations
+===================================================
+• Tanpa relations (SQL-like Join):
+
+const result = await db
+  .select()
+  .from(schoolsBranch)
+  .leftJoin(branch, eq(schoolsBranch.branchId, branch.branchId));
+
+
+• Dengan relations (Relational Query API):typescript
+
+const result = await db.query.schoolsBranch.findMany({
+  with: { branch: true },
+});
+
+
+

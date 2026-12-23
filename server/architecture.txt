@@ -1,0 +1,355 @@
+================================================================================================================
+Kode status HTTP terbagi menjadi lima kelompok utama (1xx–5xx) yang menandakan hasil dari sebuah permintaan (request) ke server.
+
+1xx — Informasi
+
+• 100 Continue: Bagian awal request sudah diterima, klien bisa lanjut mengirim body.
+• 101 Switching Protocols: Server setuju mengganti protokol (misalnya ke WebSocket).
+• 102 Processing: Request diterima dan masih diproses (umumnya di WebDAV).
+
+2xx — Sukses
+
+• 200 OK: Request berhasil dan server mengembalikan data yang diminta.
+• 201 Created: Request berhasil dan resource baru terbuat.
+• 202 Accepted: Request diterima untuk diproses asinkron, belum selesai.
+• 204 No Content: Berhasil, tetapi tidak ada konten/body yang dikirim balik.
+• 206 Partial Content: Mengirim sebagian data (umumnya untuk range request / resume unduhan).
+
+3xx — Pengalihan (Redirect)
+
+• 301 Moved Permanently: Resource pindah permanen ke URL baru.
+• 302 Found: Pengalihan sementara ke URL lain.
+• 303 See Other: Arahkan respons ke URI lain menggunakan metode GET.
+• 304 Not Modified: Data di cache masih valid, tidak perlu kirim ulang body.
+• 307 Temporary Redirect: Pengalihan sementara, metode HTTP tidak boleh diubah.
+• 308 Permanent Redirect: Pengalihan permanen, metode HTTP tidak boleh diubah.
+
+4xx — Kesalahan Klien
+
+• 400 Bad Request: Sintaks atau format request tidak valid.
+• 401 Unauthorized: Perlu autentikasi (gagal login atau token belum dikirim).
+• 403 Forbidden: Server paham request, tetapi menolak memberi akses.
+• 404 Not Found: Resource atau halaman tidak ditemukan.
+• 405 Method Not Allowed: Metode HTTP (misalnya POST/DELETE) tidak diizinkan untuk endpoint tersebut.
+• 408 Request Timeout: Server keburu habis waktu menunggu request dari klien.
+• 409 Conflict: Konflik dengan kondisi resource saat ini.
+• 413 Payload Too Large: Ukuran body terlalu besar.
+• 415 Unsupported Media Type: Format media/Content-Type tidak didukung.
+• 422 Unprocessable Entity: Format benar, tetapi isi data tidak bisa diproses (sering untuk validasi form/API).
+• 429 Too Many Requests: Terlalu banyak request dalam waktu singkat (rate limit).
+
+5xx — Kesalahan Server
+
+• 500 Internal Server Error: Kesalahan umum tak terduga di sisi server.
+• 501 Not Implemented: Fitur/metode belum didukung server.
+• 502 Bad Gateway: Proxy/gateway menerima respons tidak valid dari upstream.
+• 503 Service Unavailable: Server sedang overload atau maintenance.
+• 504 Gateway Timeout: Gateway tidak dapat respons tepat waktu dari server backend.
+
+================================================================================================================
+project-root/
+│
+├── apps/
+│   │
+│   ├── parent_app/                # Flutter Mobile
+│   │   ├── lib/
+│   │   │   ├── core/
+│   │   │   └── features/
+│   │   ├── test/
+│   │   └── pubspec.yaml
+│   │
+│   ├── teacher_app/               # Flutter Desktop
+│   │   ├── lib/
+│   │   │   ├── core/
+│   │   │   └── features/
+│   │   ├── test/
+│   │   └── pubspec.yaml
+│   │
+│   └── api/                       # Bun Backend
+│       ├── src/
+│       │   ├── domain/
+│       │   │   ├── entities/
+│       │   │   ├── repositories/
+│       │   │   └── value_objects/
+│       │   │
+│       │   ├── application/
+│       │   │   ├── use_cases/
+│       │   │   └── services/
+│       │   │
+│       │   ├── infrastructure/
+│       │   │   ├── database/
+│       │   │   │   ├── schema/
+│       │   │   │   ├── migrations/
+│       │   │   │   └── seeders/
+│       │   │   ├── repositories/
+│       │   │   └── external/
+│       │   │
+│       │   ├── presentation/
+│       │   │   ├── http/
+│       │   │   │   ├── routes/
+│       │   │   │   ├── controllers/
+│       │   │   │   ├── middlewares/
+│       │   │   │   └── plugins/
+│       │   │   └── validators/
+│       │   │
+│       │   ├── config/
+│       │   └── main.ts
+│       │
+│       ├── test/
+│       ├── package.json
+│       └── tsconfig.json
+│
+├── packages/
+│   │
+│   ├── shared_ui/                 # Flutter Reusable Widgets
+│   │   ├── lib/
+│   │   └── pubspec.yaml
+│   │
+│   └── shared_contract/           # API Contract (Opsional)
+│       └── openapi/
+│
+├── infra/
+│   │
+│   ├── docker/
+│   │   ├── docker-compose.yaml
+│   │   ├── Dockerfile.api
+│   │   │
+│   │   └── nginx/
+│   │       ├── nginx.conf
+│   │       └── conf.d/
+│   │           └── default.conf
+│   │
+│   ├── scripts/
+│   │   ├── deploy.sh
+│   │   └── backup-db.sh
+│   │
+│   └── postgres/
+│       └── init/
+│
+├── docs/
+│   ├── architecture/
+│   ├── api/
+│   └── database/
+│
+├── pubspec.yaml                   # Dart Workspace + Melos
+├── package.json                  # Bun Workspace
+├── bun.lock
+├── analysis_options.yaml
+├── .gitignore
+├── .dockerignore
+├── .env.example
+└── README.md
+
+
+
+================
+==BACKEND (API)==
+DOMAIN LAYER
+================
+Domain (atau Domain Layer) pada Clean Architecture adalah lapisan paling inti yang menyimpan aturan bisnis utama dan model data utama aplikasi.
+Lapisan ini berdiri sendiri dan tidak bergantung pada framework, database, UI, maupun library pihak ketiga.
+
+Isi Utama Domain Layer
+--------------------------
+• Entities: Objek inti bisnis yang membawa data sekaligus aturan atau perilaku utamanya (misalnya User,
+  Order, atau Artikel).
+
+• Value Objects: Objek kecil yang mewakili nilai dan aturan validasinya sendiri tanpa identitas unik
+  (misalnya Email, Username, atau BirthDate).
+
+• Domain Rules / Validasi: Logika bisnis murni seperti perhitungan harga, syarat transaksi,
+  atau validasi data agar state tidak pernah tidak valid.
+
+• Repository Interfaces (Kontrak): Definisi antarmuka penyimpanan data yang dibutuhkan domain,
+  sementara implementasi teknisnya (SQL, REST API, NoSQL) berada di layer luar.
+
+• Domain Events & Exceptions: Penanda kejadian bisnis penting atau error spesifik aturan domain
+  (misalnya UsernameAlreadyTakenException).
+
+Aturan & Keuntungannya
+--------------------------------
+• Dependency Rule: Arah ketergantungan selalu mengarah ke dalam (menuju Domain).
+  Domain tidak boleh meng-import kode dari layer Application, Presentation/UI, atau Infrastructure.
+  jadi harus pure menggunakan bahasa yang digunakan misal dart atau typescript.
+
+• Mudah Diuji (Testable): Karena bebas dari database atau framework, aturan bisnis bisa diuji cepat lewat unit test.
+
+• Tahan Perubahan Teknologi: Jika kamu mengganti database, framework web, atau API eksternal,
+  inti aturan bisnis    tetap aman dan tidak perlu ditulis ulang.
+
+
+
+================
+APPLICATION LAYER
+================
+Application Layer (folder application/) dalam Clean Architecture adalah lapisan yang mengatur alur kerja (use case) aplikasi dengan mengorkestrasi entitas dari Domain Layer serta layanan eksternal melalui antarmuka (interface). Lapisan ini menjadi penghubung antara antarmuka luar (UI/API) dan logika bisnis inti di Domain.
+
+Isi Utama Folder Application
+
+• Use Cases / Interactors.
+  Kelas atau fungsi yang menjalankan satu skenario bisnis spesifik dari awal hingga akhir (misalnya CreateOrderUseCase atau RegisterUser).
+
+• DTO (Data Transfer Objects).
+  Objek sederhana untuk membawa data masuk (Request/Input DTO) dan keluar (Response/Output DTO) agar entitas domain tidak terekspos langsung ke luar.
+
+• Service Interfaces / Ports.
+  Kontrak untuk layanan teknis di luar domain, seperti pengiriman email (EmailService), payment gateway, atau message broker, yang nantinya diimplementasikan di Infrastructure Layer.
+
+• Mappers / Presenters (Opsional).
+  Kode pembantu untuk mengubah data dari Entity menjadi DTO atau sebaliknya.
+
+
+Perbedaan Domain vs. Application
+---------------------------------
+Aspek	          Domain Layer	                                    Application Layer
+--------------------------------------------------------------------------------------------------------------------
+Fokus utama	    Aturan bisnis inti (Enterprise Business Rules)	  Alur kerja aplikasi (Application Business Rules)
+Contoh isi 	    Entity, Value Object, Repository Interface	      Use Case, DTO, Service Interface
+Ketergantungan 	Tidak bergantung pada layer mana pun	            Hanya bergantung pada Domain Layer
+Contoh nyata 	  Validasi saldo cukup sebelum transaksi	          Ambil data user, cek saldo, potong saldo, lalu kirim notifikasi
+
+
+Aturan Penting
+------------------------
+• Bebas Detail Teknis.
+  Sama seperti Domain, folder application/ tidak boleh bergantung pada framework web (seperti Express, Laravel, Spring), query SQL, atau library UI.
+
+• Satu Use Case, Satu Tugas.
+  Biasanya setiap file di dalam folder use-cases/ mewakili satu aksi pengguna atau sistem agar kode tetap rapi dan mudah dipelihara.
+
+
+
+================================
+INFRASTRUCTURE LAYER
+================================
+Infrastructure Layer (folder infrastructure/) dalam Clean Architecture adalah lapisan terluar yang menangani detail teknis dan komunikasi dengan dunia luar, seperti database, API pihak ketiga, sistem file, dan library eksternal.
+Lapisan ini mengimplementasikan seluruh kontrak (interface) yang sebelumnya didefinisikan di Domain maupun Application Layer.
+
+Isi Utama Folder Infrastructure
+
+• Database & Persistence.
+  Implementasi nyata dari Repository Interface (misalnya PostgresUserRepository), konfigurasi koneksi database, ORM (seperti Prisma, TypeORM, GORM, Eloquent), dan skema tabel.
+
+• External Services / Gateways.
+  Implementasi untuk integrasi layanan pihak ketiga seperti payment gateway (Midtrans, Stripe), pengiriman email (SendGrid, SMTP), cloud storage (AWS S3), atau message broker (RabbitMQ, Kafka).
+
+• Data Mappers / Models.
+  Model spesifik database atau API eksternal beserta fungsi konversi untuk mengubah data mentah menjadi Entity milik Domain Layer.
+
+• Caching & Security Tools.
+  Implementasi penyimpanan sementara seperti Redis serta utilitas teknis seperti hashing password (bcrypt) atau pembuat token JWT.
+
+
+Peran & Cara Kerja
+------------------------------------
+• Menerapkan Dependency Inversion.
+  Infrastructure bergantung pada Domain dan Application, bukan sebaliknya.
+  Jika Domain punya interface UserRepository, maka infrastructure/ menyediakan class MySQLUserRepository yang mengimplementasikannya.
+
+• Mudah Diganti (Pluggable).
+  Karena detail teknis terisolasi di sini, kamu bisa mengganti database dari MySQL ke PostgreSQL atau mengganti vendor email cukup dengan membuat implementasi baru tanpa mengubah Use Case atau Entity.
+
+
+Perbandingan Tiga Layer Utama
+-----------------------------------------------------------------------------------------------------------------------------
+Layer	            Peran Utama	                Contoh Isi	                                  Ketergantungan
+Domain	          Aturan bisnis inti	        Entity, Value Object, Repository Interface	  Tidak bergantung pada layer lain
+Application	      Orkestrasi alur fitur	      Use Case, DTO, Service Interface	            Hanya ke Domain
+Infrastructure	  Implementasi teknis & I/O	  ORM, Query SQL, HTTP Client, Redis	          Ke Domain & Application
+
+
+
+===============================
+PRESENTATION LAYER
+===============================
+Presentation Layer (sering disebut juga Interface Adapters atau folder presentation/ / interfaces/)
+adalah lapisan paling luar yang menjadi gerbang komunikasi antara pengguna (atau sistem luar) dengan aplikasi.
+Lapisan ini bertugas menerima input dari luar, memanggil Use Case di Application Layer, lalu memformat hasilnya agar sesuai untuk ditampilkan atau dikirim kembali.
+
+Isi Utama Folder Presentation
+---------------------------------------
+• Controllers / Handlers.
+  Komponen yang menerima permintaan masuk (seperti HTTP Request pada REST API atau GraphQL), mengambil parameter/body, lalu memanggil Use Case yang sesuai.
+
+• Routes / Endpoints.
+  Definisi jalur URL dan metode HTTP (GET, POST, PUT, DELETE) beserta pengaturan middleware seperti autentikasi atau rate limiting.
+
+• Request & Response Validators / Serializers.
+  Validasi format input awal (misalnya memastikan tipe data JSON valid) dan pembentukan format respons standar (seperti kode status HTTP 200, 400, 404, beserta struktur JSON-nya).
+
+• UI Views / Components (Jika aplikasi frontend/mobile).
+  Halaman tampilan (HTML, React, Flutter, Jetpack Compose) dan state management (ViewModel/Bloc) yang berinteraksi langsung dengan layar pengguna.
+
+Alur Kerja Singkat
+----------------------------
+1. Pengguna mengirimkan permintaan (misalnya POST /register) ke Controller di Presentation Layer.
+2. Controller memvalidasi format input, membungkusnya ke dalam Input DTO, lalu meneruskannya ke Use Case di Application Layer.
+3. Use Case menjalankan alur bisnis menggunakan Entity (Domain) dan menyimpan data lewat Repository (Infrastructure).
+4. Controller menerima Output DTO dari Use Case dan mengubahnya menjadi respons HTTP JSON untuk pengguna.
+
+Ringkasan Lengkap 4 Layer Clean Architecture
+
+
+Layer	            Peran Utama	                            Contoh Isi	                          Arah Ketergantungan
+--------------------------------------------------------------------------------------------------------------------------------------------
+Domain  	        Aturan bisnis inti	                    Entity, Value Object,                 Repository Interface	Pusat (tidak bergantung ke mana pun)
+Application 	    Alur kerja & orkestrasi fitur	          Use Case, DTO, Service Interface	    Bergantung pada Domain
+Infrastructure  	Detail teknis & akses luar	            Database/ORM, API eksternal, Redis	  Bergantung pada Domain & Application
+Presentation  	  Interaksi pengguna & pengiriman data	  Controller, Route, UI, ViewModel	    Bergantung pada Application (& Domain jika perlu)
+
+
+Aturan Penting
+-----------------
+• Tipis dan Bebas Logika Bisnis.
+  Controller atau UI tidak boleh menyimpan perhitungan bisnis atau query database langsung;
+  tugasnya hanya menerjemahkan input dan output.
+
+• Mudah Berganti Antarmuka.
+  Karena terpisah dari inti aplikasi, kamu bisa menambahkan antarmuka baru (misalnya menambah CLI atau GraphQL di samping REST API) tanpa mengubah kode di Application maupun Domain.
+
+
+Secara teori murni, 4 layer utama sudah cukup,
+tetapi dalam proyek nyata hampir selalu ditambahkan 2–3 folder pendukung seperti shared/ (atau common/), main/ (atau config/),
+serta tests/ agar kode tetap rapi, mudah dirakit, dan teruji.
+Folder tambahan ini bertugas menyatukan seluruh komponen dan menyimpan kebutuhan lintas-layer tanpa melanggar aturan Dependency Rule.
+
+Folder Tambahan yang Umum Digunakan
+--------------------------------------------------
+• Shared / Common (shared/ atau common/).
+  Menyimpan kode utilitas umum yang dipakai lintas layer,
+  seperti tipe hasil standar (Result / Either), kelas dasar (BaseEntity, BaseError), konstanta global, atau helper format tanggal.
+  Isinya tetap harus murni tanpa ketergantungan framework.
+
+• Main / Composition Root (main/ atau bootstrap/).
+  Titik masuk utama aplikasi (main.ts, main.go, Program.cs) tempat semua ketergantungan dirakit (Dependency Injection), server dijalankan, dan konfigurasi .env dimuat.
+  Hanya folder ini yang boleh mengenal semua layer sekaligus.
+
+• Config (config/).
+  Menyimpan pembacaan variabel lingkungan (environment variables), pengaturan port, koneksi database, dan konfigurasi aplikasi sebelum disuntikkan ke Infrastructure atau Presentation.
+
+• Tests (tests/).
+  Wadah terpisah untuk pengujian otomatis, biasanya dibagi menjadi unit/ (menguji Domain dan Application), integration/ (menguji Infrastructure dan database), serta e2e/ (menguji alur penuh dari Presentation).
+
+Contoh Gambaran Struktur Proyek Utuh
+
+src/
+├── domain/          # Entity, Value Object, Repository Interface
+├── application/     # Use Case, DTO, Service Interface
+├── infrastructure/  # Database, ORM, API Eksternal, Redis
+├── presentation/    # Controller, Route, Middleware, UI
+├── shared/          # Base Class, Custom Error, Helper Umum
+├── config/          # Environment & App Configuration
+└── main/            # Entry Point & Dependency Injection Container
+tests/
+├── unit/
+├── integration/
+└── e2e/
+
+Aturan Penting untuk Folder Tambahan
+
+• Jangan Jadikan shared/ Tempat Sampah.
+  Hanya masukkan kode yang benar-benar generik ke dalam shared/;
+  jika sebuah aturan hanya milik satu fitur bisnis, tetap simpan di domain/ atau application/.
+
+• Isolasi Dependency Injection di main/.
+  Pastikan proses menghubungkan UserRepository (Domain) dengan PostgresUserRepository (Infrastructure) hanya terjadi di main/ (atau modul DI khusus), bukan di dalam Use Case maupun Controller.

@@ -1,0 +1,288 @@
+========================
+MANAJEMENT CONTAINER
+========================
+
+Menjalankan Container
+========================
+# Menjalankan container dari image
+docker run [OPTIONS] IMAGE [COMMAND] [ARG...]
+
+# Contoh umum:
+docker run -d --name my-container nginx
+docker run -it ubuntu bash
+docker run -p 8080:80 nginx
+
+Options penting untuk run:
+-d : Run dalam mode detach (background)
+-it : Interactive mode dengan TTY
+--name : Beri nama pada container
+-p : Port mapping (host:container)
+-v : Volume mounting
+--network : Tentukan network
+--env atau -e : Set environment variable
+--rm : Hapus container otomatis setelah stop
+
+
+Mengelola Container
+========================
+# Melihat container yang sedang berjalan
+docker ps
+docker ps -a  # termasuk yang sudah stop
+
+# Menghentikan container
+docker stop [CONTAINER]
+docker stop container1 container2  # multiple containers
+
+# Memulai ulang container yang dihentikan
+docker start [CONTAINER]
+
+# Restart container
+docker restart [CONTAINER]
+
+# Menghapus container
+docker rm [CONTAINER]
+docker rm -f [CONTAINER]  # force remove running container
+
+# Melihat logs container
+docker logs [CONTAINER]
+docker logs -f [CONTAINER]  # follow logs
+docker logs --tail 100 [CONTAINER]  # last 100 lines
+
+# Eksekusi perintah dalam container yang berjalan
+docker exec [OPTIONS] CONTAINER COMMAND [ARG...]
+docker exec -it my-container bash
+docker exec my-container ls -la
+
+
+Monitoring Container
+========================
+# Melihat resource usage
+docker stats [CONTAINER]
+
+# Melihat proses dalam container
+docker top [CONTAINER]
+
+# Inspect container detail
+docker inspect [CONTAINER]
+
+# Melihat perubahan filesystem
+docker diff [CONTAINER]
+
+
+MANAJEMENT IMAGE
+====================
+# Melihat daftar images
+docker images
+docker image ls
+
+# Download image dari registry
+docker pull [OPTIONS] NAME[:TAG|@DIGEST]
+
+# Mengupload image ke registry
+docker push [OPTIONS] NAME[:TAG]
+
+# Membuat image dari Dockerfile
+docker build [OPTIONS] PATH | URL | -
+docker build -t my-image:latest .
+
+# Menghapus image
+docker rmi [IMAGE]
+docker image rm [IMAGE]
+
+# Membersihkan image yang tidak digunakan
+docker image prune
+
+# Melihat history image
+docker history [IMAGE]
+
+# Tag image
+docker tag SOURCE_IMAGE[:TAG] TARGET_IMAGE[:TAG]
+
+
+Image Operations Lainnya
+============================
+# Save image ke file tar
+docker save -o my-image.tar my-image:latest
+
+# Load image dari file tar
+docker load -i my-image.tar
+
+# Import image dari tarball
+docker import [OPTIONS] file|URL|- [REPOSITORY[:TAG]]
+
+# Export container filesystem
+docker export [OPTIONS] CONTAINER
+
+
+Mengelola Docker Networks
+===========================
+# Melihat daftar networks
+docker network ls
+
+# Membuat network
+docker network create [OPTIONS] NETWORK
+
+# Menghapus network
+docker network rm NETWORK
+
+# Inspect network
+docker network inspect NETWORK
+
+# Menghubungkan container ke network
+docker network connect NETWORK CONTAINER
+
+# Memutuskan container dari network
+docker network disconnect NETWORK CONTAINER
+
+
+Mengelola Volumes
+====================
+# Melihat daftar volumes
+docker volume ls
+
+# Membuat volume
+docker volume create [OPTIONS] VOLUME
+
+# Menghapus volume
+docker volume rm VOLUME
+
+# Membersihkan volume yang tidak digunakan
+docker volume prune
+
+# Inspect volume
+docker volume inspect VOLUME
+
+
+Data Management
+=====================
+# Copy file antara container dan host
+docker cp [OPTIONS] CONTAINER:SRC_PATH DEST_PATH
+docker cp [OPTIONS] SRC_PATH CONTAINER:DEST_PATH
+
+# Commit perubahan container ke image baru
+docker commit [OPTIONS] CONTAINER [REPOSITORY[:TAG]]
+
+
+
+=======================
+SYSTEM & MAINTENANCE
+=======================
+
+System Commands
+==================
+# Melihat system info
+docker system info
+
+# Melihat disk usage
+docker system df
+
+# Membersihkan resource yang tidak digunakan
+docker system prune
+docker system prune -a  # termasuk semua images
+
+# Melihat events real-time
+docker events
+
+# Melihat version Docker
+docker version
+
+
+Maintenance Commands
+==========================
+# Pause container
+docker pause [CONTAINER]
+
+# Unpause container
+docker unpause [CONTAINER]
+
+# Rename container
+docker rename OLD_NAME NEW_NAME
+
+# Update container configuration
+docker update [OPTIONS] CONTAINER
+
+
+
+===============================
+SWARM MODE (ORCHESTRATION)
+===============================
+
+Swarm Management
+====================
+# Inisialisasi swarm
+docker swarm init
+
+# Join swarm sebagai worker
+docker swarm join --token TOKEN MANAGER_HOST:PORT
+
+# Melihat nodes
+docker node ls
+
+# Melihat services
+docker service ls
+
+# Membuat service
+docker service create [OPTIONS] IMAGE [COMMAND]
+
+# Scale service
+docker service scale SERVICE=NUM
+
+# Update service
+docker service update [OPTIONS] SERVICE
+
+# Melihat tasks service
+docker service ps SERVICE
+
+
+
+===========================
+CONTAINER OPTIONS DETAIL
+===========================
+
+Run Command Options Lengkap
+=============================
+# Resource limits
+docker run --memory=512m --cpus=1.5 my-image
+
+# Security options
+docker run --cap-add=NET_ADMIN --security-opt=no-new-privileges my-image
+
+# Restart policies
+docker run --restart=always my-image
+docker run --restart=on-failure:5 my-image
+
+# Device mapping
+docker run --device=/dev/sda:/dev/xvda my-image
+
+
+Mengelola Configs & Secrets
+==============================
+# Membuat config
+docker config create CONFIG_NAME FILE
+
+# Melihat configs
+docker config ls
+
+# Membuat secret
+docker secret create SECRET_NAME FILE
+
+# Melihat secrets
+docker secret ls
+
+
+
+=========================
+CONTOH WORKFLOW TYPICAL
+=========================
+# Development workflow example
+docker build -t my-app:dev .
+docker run -d -p 3000:3000 --name my-app-dev my-app:dev
+docker exec -it my-app-dev bash
+docker logs my-app-dev
+docker stop my-app-dev
+docker rm my-app-dev
+
+# Production deployment
+docker-compose up -d
+docker-compose logs -f
+docker-compose down

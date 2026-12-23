@@ -1,0 +1,591 @@
+===========================
+Perintah Dasar Git Bash
+===========================
+
+Navigasi File System
+===========================
+# Pindah direktori
+cd nama_folder
+cd ..          # Ke folder parent
+cd /c/Projects # Ke drive C:
+
+# Lihat isi folder
+ls
+ls -la        # Detail dengan file hidden
+
+# Lokasi saat ini
+pwd
+
+Operasi File
+===================
+# Buat folder
+mkdir project_baru
+
+# Buat file
+touch file.txt
+
+# Salin file
+cp file1.txt file2.txt
+
+# Hapus file
+rm file.txt
+
+
+Perintah Git Dasar
+=====================
+# Clone repository
+git clone https://github.com/user/repo.git
+
+# Status perubahan
+git status
+
+# Tambahkan file ke staging
+git add nama_file
+git add .              # Semua file
+
+# Commit perubahan
+git commit -m "Pesan commit"
+
+# Push ke remote
+git push origin main
+
+
+
+Contoh Workflow Typical
+=================================
+# 1. Clone repository
+git clone https://github.com/user/my-project.git
+
+# 2. Masuk ke folder project
+cd my-project
+
+# 3. Buat branch baru
+git checkout -b fitur-baru
+
+# 4. Edit file, lalu...
+git add .
+git commit -m "Menambah fitur baru"
+
+# 5. Push ke GitHub
+git push origin fitur-baru
+
+
+==========================
+Perintah Dasar Git Remote
+==========================
+1. Melihat Daftar Remote
+
+# Lihat semua remote
+git remote
+
+# Lihat remote dengan detail URL
+git remote -v
+
+Contoh output:
+
+origin  https://github.com/user/repo.git (fetch)
+origin  https://github.com/user/repo.git (push)
+
+
+2. Menambah Remote
+
+# Tambah remote baru
+git remote add <nama> <url>
+
+# Contoh:
+git remote add origin https://github.com/user/repo.git
+git remote add upstream https://github.com/original/repo.git
+
+
+3. Menghapus Remote
+
+# Hapus remote
+git remote remove <nama>
+
+# Contoh:
+git remote remove upstream
+
+
+4. Mengubah URL Remote
+
+# Ubah URL remote
+git remote set-url <nama> <url-baru>
+
+# Contoh:
+git remote set-url origin https://github.com/user/new-repo.git
+
+
+5. Mendapatkan Informasi Detail Remote
+
+# Lihat informasi detail remote
+git remote show <nama>
+
+# Contoh:
+git remote show origin
+
+
+6. Mengubah Nama Remote
+
+# Rename remote
+git remote rename <nama-lama> <nama-baru>
+
+# Contoh:
+git remote rename origin main-repo
+
+
+7. Update Informasi Remote
+
+# Update branch information dari remote
+git remote update
+
+# Update remote tertentu
+git remote update <nama>
+
+
+Konfigurasi Common Remote
+================================
+Single Remote (Typical)
+
+# Setup awal
+git init
+git remote add origin https://github.com/user/repo.git
+git push -u origin main
+
+Multiple Remotes
+
+# Original repository
+git remote add upstream https://github.com/original/repo.git
+
+# Fork repository
+git remote add origin https://github.com/yourname/repo.git
+
+# Personal backup
+git remote add backup https://gitlab.com/yourname/repo.git
+Workflow dengan Multiple Remotes
+Sync dengan Upstream Repository
+
+# 1. Fetch perubahan dari upstream
+git fetch upstream
+
+# 2. Merge ke branch lokal
+git checkout main
+git merge upstream/main
+
+# 3. Push ke fork
+git push origin main
+Push ke Multiple Remotes
+
+# Push ke satu remote
+git push origin main
+
+# Push ke beberapa remote
+git push origin main
+git push backup main
+
+# Atau setup push default ke multiple
+git remote set-url --add origin https://backup-server.com/repo.git
+
+
+==================================
+Contoh Kasus Real-World
+==================================
+
+Kasus 1: Clone dan Setup
+==========================
+# Clone repository
+git clone https://github.com/user/project.git
+cd project
+
+# Lihat remote yang sudah ada
+git remote -v
+# origin  https://github.com/user/project.git (fetch)
+# origin  https://github.com/user/project.git (push)
+
+# Tambah upstream remote
+git remote add upstream https://github.com/original/project.git
+
+
+Kasus 2: Ganti Remote URL
+================================
+# Dari HTTPS ke SSH
+git remote set-url origin git@github.com:user/repo.git
+
+# Atau sebaliknya
+git remote set-url origin https://github.com/user/repo.git
+
+
+Kasus 3: Team Collaboration
+=================================
+# Remote tim
+git remote add team-member1 https://github.com/team1/repo.git
+git remote add team-member2 https://github.com/team2/repo.git
+
+# Fetch dari semua remote
+git fetch --all
+
+# Lihat branch dari semua remote
+git branch -r
+
+
+=======================
+Best Practices
+=======================
+
+1. Penamaan Remote
+
+# Gunakan nama yang deskriptif
+git remote add company-repo https://github.com/company/project.git
+git remote add personal-backup https://gitlab.com/you/backup.git
+
+2. Verifikasi Setup
+
+# Selalu verifikasi setelah perubahan
+git remote -v
+git remote show origin
+
+3. Security
+
+# Gunakan SSH untuk keamanan lebih baik
+git remote set-url origin git@github.com:user/repo.git
+
+4. Cleanup
+
+# Hapus remote yang tidak digunakan
+git remote remove old-remote
+Troubleshooting Common Issues
+Remote Tidak Ditemukan
+
+# Error: fatal: 'origin' does not appear to be a git repository
+git remote add origin <url>
+Wrong URL
+
+# Perbaiki URL
+git remote set-url origin <correct-url>
+SSL Certificate Problem
+
+# Temporary fix (not recommended for production)
+git config --global http.sslVerify false
+
+
+
+==================================
+Perintah Dasar Git Branch
+==================================
+
+1. Melihat Daftar Branch
+=================================
+# Lihat branch lokal
+git branch
+
+# Lihat semua branch (lokal + remote)
+git branch -a
+
+# Lihat branch dengan info tambahan
+git branch -v
+
+# Lihat branch yang sudah merge
+git branch --merged
+
+# Lihat branch yang belum merge
+git branch --no-merged
+
+2. Membuat Branch Baru
+================================
+# Buat branch baru (tidak switch)
+git branch <nama-branch>
+
+# Contoh:
+git branch feature-login
+git branch hotfix-bug-123
+
+3. Pindah ke Branch (Switch)
+==============================
+# Pindah ke branch yang ada
+git checkout <nama-branch>
+
+# Contoh:
+git checkout main
+git checkout development
+
+4. Buat dan Pindah ke Branch Baru
+=========================================
+# Buat dan langsung pindah (recommended)
+git checkout -b <nama-branch>
+
+# Contoh:
+git checkout -b feature-payment
+
+5. Menghapus Branch
+========================================
+# Hapus branch yang sudah di-merge
+git branch -d <nama-branch>
+
+# Hapus branch paksa (belum di-merge)
+git branch -D <nama-branch>
+
+# Contoh:
+git branch -d feature-old
+git branch -D experimental-branch
+Perintah Lanjutan Git Branch
+
+6. Rename Branch
+=================================
+# Rename branch saat ini
+git branch -m <nama-baru>
+
+# Rename branch tertentu
+git branch -m <nama-lama> <nama-baru>
+
+# Contoh:
+git branch -m feature-login feature-auth
+
+7. Melihat Perbedaan antar Branch
+==================================
+# Lihat perbedaan antara dua branch
+git diff <branch1>..<branch2>
+
+# Contoh:
+git diff main..feature-login
+
+8. Merge Branch
+=====================================
+# Pindah ke branch target, lalu merge
+git checkout main
+git merge feature-login
+
+9. Tracking Remote Branch
+==========================================
+# Buat branch lokal yang track remote branch
+git checkout -b <local-branch> origin/<remote-branch>
+
+# Contoh:
+git checkout -b development origin/develop
+
+
+=================================
+Workflow Branch yang Umum
+Development Flow
+=================================
+# Dari main branch
+git checkout main
+git pull origin main
+
+# Buat feature branch
+git checkout -b feature/user-profile
+
+# Development work...
+git add .
+git commit -m "Implement user profile feature"
+
+# Kembali ke main dan merge
+git checkout main
+git merge feature/user-profile
+
+Hotfix Flow
+=============================
+# Dari production branch
+git checkout production
+
+# Buat hotfix branch
+git checkout -b hotfix/critical-bug
+
+# Fix the bug...
+git add .
+git commit -m "Fix critical security issue"
+
+# Merge ke production dan development
+git checkout production
+git merge hotfix/critical-bug
+
+git checkout development
+git merge hotfix/critical-bug
+Branch Management Strategies
+Git Flow
+
+# Branch utama
+main/master
+develop
+
+# Branch pendukung
+feature/*
+release/*
+hotfix/*
+GitHub Flow
+
+# Hanya main branch + feature branches
+main
+feature/*
+Perintah untuk Remote Branches
+
+10. Push Branch ke Remote
+==============================
+# Push branch ke remote
+git push -u origin <branch-name>
+
+# Contoh:
+git push -u origin feature-login
+
+11. Track Remote Branch
+=================================
+# Track remote branch
+git checkout --track origin/<remote-branch>
+
+# Contoh:
+git checkout --track origin/develop
+
+12. Hapus Remote Branch
+==================================
+# Hapus remote branch
+git push origin --delete <branch-name>
+
+# Contoh:
+git push origin --delete feature-old
+
+13. Sync dengan Remote Branches
+=================================
+# Fetch semua remote branches
+git fetch --all
+
+# Lihat remote branches
+git branch -r
+
+# Hapus local branches yang sudah dihapus di remote
+git fetch -p  # --prune
+
+
+Best Practices untuk Branch Naming
+Conventional Names
+
+# Feature branches
+feature/user-authentication
+feature/payment-integration
+
+# Bug fixes
+bugfix/login-error
+hotfix/security-patch
+
+# Releases
+release/v1.2.0
+release/2024-01-update
+
+# Experimental
+experiment/new-algorithm
+spike/feasibility-study
+Contoh Workflow Lengkap
+
+
+
+==============================
+Struktur Konfigurasi Git
+==============================
+Git memiliki 3 level konfigurasi dengan prioritas sebagai berikut:
+
+Local (Repository-specific) - Prioritas Tertinggi
+Global (User-specific)
+System (Computer-wide) - Prioritas Terendah
+
+Perintah Dasar Konfigurasi
+1. Melihat Konfigurasi
+==============================
+# Lihat semua konfigurasi
+git config --list
+
+# Lihat konfigurasi specific level
+git config --list --local
+git config --list --global
+git config --list --system
+
+# Cek nilai specific
+git config user.name
+git config user.email
+
+2. Setting Konfigurasi
+================================
+# Set konfigurasi global
+git config --global user.name "Nama Anda"
+git config --global user.email "email@example.com"
+
+# Set konfigurasi local (hanya repo ini)
+git config user.name "Nama Project"
+
+3. Edit Konfigurasi Manual
+=====================================
+# Edit file config langsung
+git config --global --edit
+
+=========================================
+Konfigurasi Penting yang Harus Di-set
+Identitas Dasar
+=========================================
+
+# Wajib untuk commit
+git config --global user.name "John Doe"
+git config --global user.email "john@example.com"
+
+# Default editor untuk commit message
+git config --global core.editor "code --wait"  # VS Code
+git config --global core.editor "nano"         # Nano
+git config --global core.editor "vim"          # Vim
+
+
+Default Branch Name
+================================
+# Set default branch name (Git 2.28+)
+git config --global init.defaultBranch main
+
+Line Ending (Sangat Penting!)
+=================================
+# Windows
+git config --global core.autocrlf true
+
+# Linux/Mac
+git config --global core.autocrlf input
+
+# Disable (tidak recommended)
+git config --global core.autocrlf false
+
+
+Konfigurasi untuk Keamanan
+=================================
+SSL Verification
+# Untuk development (hati-hati!)
+git config --global http.sslVerify false
+
+# Untuk corporate proxy
+git config --global http.proxy http://proxy.company.com:8080
+
+
+=================================================
+Contoh Setup Lengkap untuk Developer Baru
+=================================================
+# Setup identitas
+git config --global user.name "John Doe"
+git config --global user.email "john.doe@company.com"
+
+# Setup editor
+git config --global core.editor "code --wait"
+
+# Setup default branch
+git config --global init.defaultBranch main
+
+# Setup line endings (sesuaikan dengan OS)
+git config --global core.autocrlf true
+
+# Setup alias
+git config --global alias.st status
+git config --global alias.co checkout
+git config --global alias.br branch
+git config --global alias.ci commit
+git config --global alias.lg "log --oneline --graph --decorate --all"
+
+# Setup push behavior
+git config --global push.default simple
+
+# Setup colors
+git config --global color.ui auto
+
+# Setup credential storage
+git config --global credential.helper cache
+
+# Verifikasi setup
+git config --list
